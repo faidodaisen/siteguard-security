@@ -7,3 +7,7 @@
 /.gitignore export-ignore
 /LICENSE export-ignore
 /tests export-ignore
+/bin export-ignore
+/dist export-ignore
+/build export-ignore
+/AUDIT-*.md export-ignore
