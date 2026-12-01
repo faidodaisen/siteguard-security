@@ -32,6 +32,12 @@ The kill switch `SITEGUARD_DISABLE` is still honoured next to the new `SLGUARD_D
 
 Renamed hooks: the `siteguard_2fa_required` filter is now `slguard_2fa_required`; `siteguard_update_repo` is now `slguard_update_repo`.
 
+## Release order for the rename (do not change)
+
+1. Tag `v1.1.1` on branch `bridge-1.1.1` and publish release **v1.1.1** with the single asset `siteguard-security-1.1.1.zip`. Sites on 1.1.0 update to it normally.
+2. Then tag `v2.0.0` on the 2.0 branch and publish release **v2.0.0** with `siteguard-security-1.1.1.zip` uploaded **first** and `site-login-guard-2.0.0-github.zip` second (the release workflow does this). A site still on 1.1.0 installs the first `.zip` of the newest release, so it gets the bridge, never the renamed plugin unpacked into the wrong folder.
+3. Never publish a release whose first `.zip` asset is anything other than a `siteguard-security-*.zip` while sites may still run 1.1.0.
+
 ## Builds
 
 ```bash
