@@ -69,9 +69,11 @@ function fdwpg_boot() {
 	FDWPG_Options::init();
 	FDWPG_Install::init();
 	FDWPG_Privacy::init();
+	// @fdwpg-updater-start
 	if ( class_exists( 'FDWPG_Updater' ) ) {
 		FDWPG_Updater::init();
 	}
+	// @fdwpg-updater-end
 
 	if ( is_admin() ) {
 		require_once FDWPG_DIR . 'admin/class-fdwpg-admin.php';
