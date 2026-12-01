@@ -56,7 +56,7 @@ fi
 
 if command -v php >/dev/null 2>&1; then
 	while IFS= read -r f; do
-		php -l "$f" >/dev/null || { echo "Syntax error in $f" >&2; exit 1; }
+		php -l "$(native "$f")" >/dev/null || { echo "Syntax error in $f" >&2; exit 1; }
 	done < <(find "$dir" -name '*.php')
 fi
 
