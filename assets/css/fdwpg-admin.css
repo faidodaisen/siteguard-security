@@ -1,0 +1,126 @@
+/* FDWP Guard: admin screens and the profile 2FA section. */
+.fdwpg-wrap .fdwpg-title-icon {
+	font-size: 28px;
+	width: 28px;
+	height: 28px;
+	margin-right: 6px;
+}
+.fdwpg-wrap .fdwpg-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+	gap: 12px;
+	margin: 20px 0;
+}
+.fdwpg-wrap .fdwpg-card {
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	padding: 16px;
+}
+.fdwpg-wrap .fdwpg-card b {
+	display: block;
+	font-size: 26px;
+	line-height: 1.2;
+	margin-bottom: 4px;
+}
+.fdwpg-pill {
+	display: inline-block;
+	padding: 1px 8px;
+	border-radius: 10px;
+	font-size: 12px;
+	background: #f0f0f1;
+}
+.fdwpg-ok {
+	background: #d1f0d8;
+	color: #00591a;
+}
+.fdwpg-bad {
+	background: #fbe0e0;
+	color: #8a1f1f;
+}
+.fdwpg-warn {
+	background: #fcf0d0;
+	color: #6b4c00;
+}
+.fdwpg-wrap textarea.code {
+	width: 100%;
+	max-width: 520px;
+}
+.fdwpg-wrap .fdwpg-narrow {
+	max-width: 720px;
+}
+.fdwpg-wrap .fdwpg-narrow-sm {
+	max-width: 600px;
+}
+.fdwpg-wrap .fdwpg-mt {
+	margin-top: 20px;
+}
+.fdwpg-wrap .fdwpg-filter {
+	margin: 16px 0;
+}
+.fdwpg-wrap .fdwpg-inline-form {
+	display: inline;
+	margin: 0;
+}
+.fdwpg-wrap .fdwpg-link-button {
+	background: none;
+	border: 0;
+	padding: 0;
+	color: #2271b1;
+	text-decoration: underline;
+	cursor: pointer;
+	font-size: inherit;
+}
+.fdwpg-wrap .fdwpg-link-button:hover,
+.fdwpg-wrap .fdwpg-link-button:focus {
+	color: #135e96;
+}
+.fdwpg-wrap .button.fdwpg-danger {
+	color: #b32d2e;
+}
+.fdwpg-wrap .fdwpg-role {
+	display: inline-block;
+	min-width: 170px;
+}
+.fdwpg-notice-form {
+	margin: 0 0 10px;
+}
+.fdwpg-dialog {
+	max-width: 420px;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	padding: 20px;
+}
+.fdwpg-dialog::backdrop {
+	background: rgba(0, 0, 0, 0.4);
+}
+.fdwpg-dialog .fdwpg-dialog-actions {
+	display: flex;
+	gap: 8px;
+	justify-content: flex-end;
+	margin-top: 16px;
+}
+/* Profile screen. */
+.fdwpg-on {
+	color: #008a20;
+}
+.fdwpg-off {
+	color: #b32d2e;
+}
+.fdwpg-qr-profile {
+	margin: 10px 0;
+	background: #fff;
+	display: inline-block;
+	padding: 8px;
+}
+.fdwpg-code-input {
+	width: 10em;
+}
+.fdwpg-backup-codes {
+	font-family: monospace;
+	font-size: 15px;
+	columns: 2;
+	max-width: 320px;
+	list-style: none;
+	margin-left: 0;
+}

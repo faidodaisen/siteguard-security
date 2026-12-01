@@ -1,0 +1,43 @@
+/* FDWP Guard: login screen (CAPTCHA widget, two-factor step). */
+.fdwpg-captcha {
+	margin: 0 0 16px;
+}
+.fdwpg-captcha-error {
+	color: #b32d2e;
+}
+body.fdwpg-wide-captcha #login {
+	width: 352px;
+}
+.login .fdwpg-2fa-help {
+	margin-left: 0;
+	margin-right: 0;
+}
+.login .fdwpg-qr {
+	margin: 12px 0;
+	background: #fff;
+	text-align: center;
+}
+.login .fdwpg-manual-key {
+	font-size: 12px;
+	word-break: break-all;
+	margin-bottom: 12px;
+}
+.login .fdwpg-field-error {
+	display: block;
+	color: #b32d2e;
+	margin: -8px 0 12px;
+}
+.login #fdwpg_code[aria-invalid="true"] {
+	border-color: #b32d2e;
+	box-shadow: 0 0 0 1px #b32d2e;
+}
+.login .fdwpg-resend {
+	margin: 16px 0 0;
+	padding: 0 24px;
+	background: none;
+	border: 0;
+	box-shadow: none;
+}
+.login .fdwpg-nav {
+	line-height: 2;
+}
