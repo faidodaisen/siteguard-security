@@ -34,9 +34,16 @@ Renamed hooks: the `siteguard_2fa_required` filter is now `slguard_2fa_required`
 
 ## Release order for the rename (do not change)
 
-1. Tag `v1.1.1` on branch `bridge-1.1.1` and publish release **v1.1.1** with the single asset `siteguard-security-1.1.1.zip`. Sites on 1.1.0 update to it normally.
-2. Then tag `v2.0.0` on the 2.0 branch and publish release **v2.0.0** with `siteguard-security-1.1.1.zip` uploaded **first** and `site-login-guard-2.0.0-github.zip` second (the release workflow does this). A site still on 1.1.0 installs the first `.zip` of the newest release, so it gets the bridge, never the renamed plugin unpacked into the wrong folder.
-3. Never publish a release whose first `.zip` asset is anything other than a `siteguard-security-*.zip` while sites may still run 1.1.0.
+The 1.1.0 updater installs the first `.zip` asset of the release with the highest tag, and GitHub does not keep asset upload order. The published layout is therefore:
+
+- **v2.0.0**: one asset only, `siteguard-security-1.1.1.zip`. Sites on 1.1.0 pick this release and update to the bridge.
+- **v1.1.1**: `siteguard-security-1.1.1.zip` plus `site-login-guard-2.0.0-github.zip`. The bridge looks for `site-login-guard-*-github.zip` in any release, so it finds the 2.0.0 package here.
+
+Rules:
+
+1. Never attach a second `.zip` to the release with the highest tag while any site may still run 1.1.0.
+2. Before tagging 2.0.1 or later, confirm no site still runs 1.1.0. Otherwise it would install `site-login-guard-*.zip` into the old folder and the plugin would be deactivated.
+3. The release workflow attaches only `site-login-guard-<ver>-github.zip`.
 
 ## Builds
 
