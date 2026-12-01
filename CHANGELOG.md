@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1
+Bridge release: SiteGuard Security is renamed to **Site Login Guard** (slug `site-login-guard`). The 1.x updater can only update files in `siteguard-security/`, so this version moves you over:
+- Downloads `site-login-guard-<version>-github.zip` from the latest GitHub release of this repository (token under SiteGuard → Updates still used for private forks), installs it into `wp-content/plugins/site-login-guard/` with a silent upgrader and activates it (network-wide when SiteGuard was network-active).
+- Site Login Guard's activation copies settings, logs, lockouts and every user's 2FA set-up, then deactivates SiteGuard Security.
+- Runs on an admin page load (administrators who can install plugins, once, behind a lock) and from a WP-cron event. If the download, install or activation fails, SiteGuard Security stays active and protecting, an admin notice shows the error and a manual-install link, the error is logged, and it retries at most once per 6 hours (backing off to 24 hours). The site is never left without either plugin active.
+- With `DISALLOW_FILE_MODS` only the notice is shown. `SITEGUARD_DISABLE` still turns everything off (the bridge included).
+- The GitHub updater now only installs this plugin's own asset (`siteguard-security.zip` / `siteguard-security-<ver>.zip`) and no longer falls back to the source zipball, so it can never unpack the renamed plugin into `siteguard-security/`.
+
 ## 1.1.0
 - Warning in wp-admin when the site is behind Cloudflare but IP detection is still REMOTE_ADDR: SiteGuard was recording the Cloudflare edge IP, so lockouts hit an IP shared by many real visitors and Login Logs / IP lists showed the wrong address. One click switches to CF-Connecting-IP. The same check covers a private proxy / load balancer sending X-Forwarded-For.
 - The setting never changes on its own: activation and updates only show the suggestion. Sites already set correctly see no change, and proxy headers are still only trusted from Cloudflare or your trusted proxies.

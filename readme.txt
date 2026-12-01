@@ -4,7 +4,7 @@ Tags: security, brute force, login, two factor, 2fa, captcha, turnstile
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -34,6 +34,9 @@ Add `define( 'SITEGUARD_DISABLE', true );` to wp-config.php, or rename the plugi
 The plugin checks https://github.com/faidodaisen/siteguard-security releases every 6 hours and offers new versions in Dashboard → Updates and Plugins. No account or token is needed.
 
 == Changelog ==
+
+= 1.1.1 =
+* Bridge release: installs and activates Site Login Guard (the renamed plugin), which migrates all settings and 2FA data. SiteGuard Security stays active until that succeeds.
 
 = 1.1.0 =
 * Warning in wp-admin when the site is behind Cloudflare (or a private proxy) but IP detection is still REMOTE_ADDR, so lockouts and logs record the proxy IP. One click switches to CF-Connecting-IP (or X-Forwarded-For). Nothing changes until an admin clicks.

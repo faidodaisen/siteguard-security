@@ -3,7 +3,7 @@
  * Plugin Name:       SiteGuard Security
  * Plugin URI:        https://github.com/faidodaisen/siteguard-security
  * Description:       Login protection: brute-force lockout, login logs, IP blacklist/whitelist, custom login errors, CAPTCHA (reCAPTCHA v2/v3, Cloudflare Turnstile) and two-factor authentication (authenticator app + email code).
- * Version:           1.1.0
+ * Version:           1.1.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Fido Design
@@ -24,7 +24,7 @@ if ( defined( 'SITEGUARD_VERSION' ) ) {
 	return; // Another copy of this plugin is already loaded.
 }
 
-define( 'SITEGUARD_VERSION', '1.1.0' );
+define( 'SITEGUARD_VERSION', '1.1.1' );
 define( 'SITEGUARD_FILE', __FILE__ );
 define( 'SITEGUARD_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SITEGUARD_URL', plugin_dir_url( __FILE__ ) );
@@ -38,9 +38,11 @@ require_once SITEGUARD_DIR . 'includes/class-siteguard-captcha.php';
 require_once SITEGUARD_DIR . 'includes/class-siteguard-totp.php';
 require_once SITEGUARD_DIR . 'includes/class-siteguard-twofactor.php';
 require_once SITEGUARD_DIR . 'includes/class-siteguard-updater.php';
+require_once SITEGUARD_DIR . 'includes/class-siteguard-bridge.php';
 
 register_activation_hook( __FILE__, array( 'SiteGuard_Install', 'activate' ) );
 register_deactivation_hook( __FILE__, array( 'SiteGuard_Install', 'deactivate' ) );
+register_deactivation_hook( __FILE__, array( 'SiteGuard_Bridge', 'deactivate' ) );
 
 add_action( 'plugins_loaded', 'siteguard_security_boot' );
 
@@ -63,6 +65,9 @@ function siteguard_security_boot() {
 	if ( defined( 'SITEGUARD_DISABLE' ) && SITEGUARD_DISABLE ) {
 		return;
 	}
+
+	// 1.1.1: install + activate Site Login Guard (the renamed plugin), then step aside.
+	SiteGuard_Bridge::init();
 	if ( ! SiteGuard_Install::tables_ok() ) {
 		return; // Fail open rather than fatal; the admin dashboard shows the problem.
 	}

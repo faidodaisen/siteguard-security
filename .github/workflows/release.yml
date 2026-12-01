@@ -45,10 +45,8 @@ jobs:
 
       - name: Build zip
         run: |
-          mkdir -p build/siteguard-security
-          rsync -a --exclude '.git' --exclude '.github' --exclude 'build' --exclude '.gitignore' --exclude '.gitattributes' --exclude 'README.md' --exclude 'CHANGELOG.md' --exclude 'LICENSE' --exclude 'tests' ./ build/siteguard-security/
-          cd build && zip -qr siteguard-security.zip siteguard-security
-          unzip -l siteguard-security.zip | tail -n 3
+          bash bin/build.sh
+          unzip -l dist/siteguard-security-*.zip | tail -n 3
 
       - name: Release notes from CHANGELOG.md
         run: |
@@ -65,6 +63,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$GITHUB_REF_NAME" build/siteguard-security.zip \
+          gh release create "$GITHUB_REF_NAME" "dist/siteguard-security-${GITHUB_REF_NAME#v}.zip" \
             --title "SiteGuard Security ${GITHUB_REF_NAME#v}" \
             --notes-file notes.md

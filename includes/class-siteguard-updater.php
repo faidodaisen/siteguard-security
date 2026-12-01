@@ -123,13 +123,25 @@ class SiteGuard_Updater {
 			if ( '' === $version || ( $best && version_compare( $version, $best['version'], '<=' ) ) ) {
 				continue;
 			}
+			// 1.1.1: only this plugin's own asset (siteguard-security.zip or
+			// siteguard-security-<ver>.zip). Releases of the renamed plugin also carry
+			// site-login-guard-*.zip, which must never be unpacked into siteguard-security/.
+			// No zipball fallback for the same reason. A versioned asset name wins over the tag,
+			// so the bridge zip attached to a 2.x release is not offered again.
 			$package = '';
 			$asset   = false;
 			$sha256  = '';
 			foreach ( ( isset( $r['assets'] ) && is_array( $r['assets'] ) ) ? $r['assets'] : array() as $a ) {
 				$name = is_array( $a ) && isset( $a['name'] ) ? strtolower( (string) $a['name'] ) : '';
-				if ( '.zip' !== substr( $name, -4 ) ) {
+				$asset_version = self::asset_version( $name );
+				if ( false === $asset_version ) {
 					continue;
+				}
+				if ( '' !== $asset_version ) {
+					$version = $asset_version;
+					if ( $best && version_compare( $version, $best['version'], '<=' ) ) {
+						break;
+					}
 				}
 				// Private repo: browser URL needs a session, the API asset URL works with a token.
 				$package = '' !== self::token() ? (string) ( $a['url'] ?? '' ) : (string) ( $a['browser_download_url'] ?? '' );
@@ -138,9 +150,6 @@ class SiteGuard_Updater {
 					$sha256 = $m[1];
 				}
 				break;
-			}
-			if ( '' === $package ) {
-				$package = (string) ( $r['zipball_url'] ?? '' );
 			}
 			if ( '' === $package ) {
 				continue;
@@ -170,6 +179,22 @@ class SiteGuard_Updater {
 
 	public static function clear_cache() {
 		delete_site_transient( self::CACHE_KEY );
+	}
+
+	/**
+	 * Asset of this plugin? false = not ours, '' = unversioned siteguard-security.zip,
+	 * otherwise the version in siteguard-security-<ver>.zip.
+	 */
+	public static function asset_version( $name ) {
+		if ( 'siteguard-security.zip' === $name ) {
+			return '';
+		}
+		return preg_match( '/^siteguard-security-(\d+(?:\.\d+)+)\.zip$/', $name, $m ) ? $m[1] : false;
+	}
+
+	/** Request headers for the GitHub API (used by the bridge). */
+	public static function request_headers() {
+		return self::headers();
 	}
 
 	public static function normalize_version( $tag ) {
