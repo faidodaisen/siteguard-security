@@ -149,7 +149,7 @@ class SiteGuard_Bridge {
 			$state['next_try'] = 0;
 			self::record( $state, 'ok', sprintf( 'Site Login Guard installed and active (via %s).', $via ) );
 		} else {
-			$state['error'] = $result->get_error_message();
+			$state['error'] = trim( html_entity_decode( wp_strip_all_tags( $result->get_error_message() ), ENT_QUOTES, 'UTF-8' ) );
 			self::record( $state, 'error', sprintf( '%s (via %s)', $state['error'], $via ) );
 			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- operator-visible failure log.
 			error_log( 'SiteGuard bridge: ' . $state['error'] );
