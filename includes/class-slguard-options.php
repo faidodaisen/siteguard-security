@@ -2,17 +2,17 @@
 /**
  * Settings storage.
  *
- * @package FDWPGuard
+ * @package SiteLoginGuard
  */
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Single per-site option array `fdwpg_options` with defaults.
+ * Single per-site option array `slguard_options` with defaults.
  */
-class FDWPG_Options {
+class SLGUARD_Options {
 
-	const KEY = 'fdwpg_options';
+	const KEY = 'slguard_options';
 
 	/**
 	 * Default English message templates. Stored values equal to these are shown translated.
@@ -36,8 +36,8 @@ class FDWPG_Options {
 	/** Drop the in-memory cache. */
 	public static function flush() {
 		self::$cache = array();
-		if ( class_exists( 'FDWPG_IP' ) ) {
-			FDWPG_IP::flush();
+		if ( class_exists( 'SLGUARD_IP' ) ) {
+			SLGUARD_IP::flush();
 		}
 	}
 

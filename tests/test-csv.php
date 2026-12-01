@@ -3,11 +3,11 @@
  * Standalone test for the CSV formula guard (S13). No WordPress needed.
  * Run: php tests/test-csv.php
  *
- * @package FDWPGuard
+ * @package SiteLoginGuard
  */
 
 define( 'ABSPATH', __DIR__ . '/' );
-require dirname( __DIR__ ) . '/admin/class-fdwpg-admin.php';
+require dirname( __DIR__ ) . '/admin/class-slguard-admin.php';
 
 $cases = array(
 	array( '=1+1', "'=1+1" ),
@@ -23,7 +23,7 @@ $cases = array(
 $pass = 0;
 $fail = 0;
 foreach ( $cases as $c ) {
-	$got = FDWPG_Admin::csv_cell( $c[0] );
+	$got = SLGUARD_Admin::csv_cell( $c[0] );
 	$ok  = $got === $c[1];
 	$ok ? $pass++ : $fail++;
 	printf( "%s  %-14s -> %s\n", $ok ? 'PASS' : 'FAIL', json_encode( $c[0] ), json_encode( $got ) );

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Build a release zip from the committed tree (git archive HEAD).
 #
-#   bin/build.sh github   -> dist/fdwp-guard-<version>-github.zip  (GitHub Releases updater kept)
-#   bin/build.sh wporg    -> dist/fdwp-guard-<version>-wporg.zip   (no updater, for WordPress.org)
+#   bin/build.sh github   -> dist/site-login-guard-<version>-github.zip  (GitHub Releases updater kept)
+#   bin/build.sh wporg    -> dist/site-login-guard-<version>-wporg.zip   (no updater, for WordPress.org)
 #
-# The wporg build deletes includes/class-fdwpg-updater.php, every block between
-# "@fdwpg-updater-start" and "@fdwpg-updater-end" (its require, the Updates tab, the token
+# The wporg build deletes includes/class-slguard-updater.php, every block between
+# "@slguard-updater-start" and "@slguard-updater-end" (its require, the Updates tab, the token
 # option), the "Update URI" header and the readme "== Updates ==" section, then refuses to
 # finish if anything updater-related is left.
 set -euo pipefail
@@ -18,7 +18,7 @@ esac
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$root"
-slug="fdwp-guard"
+slug="site-login-guard"
 main="$slug.php"
 
 version="$(grep -m1 -E '^[[:space:]]*\*[[:space:]]*Version:' "$main" | sed -E 's/.*Version:[[:space:]]*//; s/[[:space:]]*$//' | tr -d '\r')"
@@ -38,17 +38,17 @@ git archive --format=tar --prefix="$slug/" HEAD | tar -x -C "$tmp"
 dir="$tmp/$slug"
 
 if [ "$target" = "wporg" ]; then
-	rm -f "$dir/includes/class-fdwpg-updater.php"
+	rm -f "$dir/includes/class-slguard-updater.php"
 	while IFS= read -r f; do
-		sed -i '/@fdwpg-updater-start/,/@fdwpg-updater-end/d' "$f"
-	done < <(grep -rl '@fdwpg-updater-start' "$dir" || true)
+		sed -i '/@slguard-updater-start/,/@slguard-updater-end/d' "$f"
+	done < <(grep -rl '@slguard-updater-start' "$dir" || true)
 	sed -i '/^[[:space:]]*\*[[:space:]]*Update URI:/d' "$dir/$main"
 	awk 'BEGIN { skip = 0 }
 		/^== Updates ==/ { skip = 1; next }
 		skip && /^== / { skip = 0 }
 		!skip { print }' "$dir/readme.txt" > "$dir/readme.tmp" && mv "$dir/readme.tmp" "$dir/readme.txt"
 
-	if grep -rnE 'FDWPG_Updater|class-fdwpg-updater|update_plugins_github|Update URI|fdwpg_github_token|siteguard_github_token|@fdwpg-updater|== Updates ==' "$dir"; then
+	if grep -rnE 'SLGUARD_Updater|class-slguard-updater|update_plugins_github|Update URI|slguard_github_token|siteguard_github_token|@slguard-updater|== Updates ==' "$dir"; then
 		echo "wporg build: updater leftovers found (above)." >&2
 		exit 1
 	fi

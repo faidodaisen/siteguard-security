@@ -14,9 +14,9 @@
 //  http://www.denso-wave.com/qrcode/faqpatent-e.html
 //
 //---------------------------------------------------------------------
-// FDWP Guard: global renamed from `qrcode` to `fdwpgQrcode` to avoid clashes with other copies.
+// Site Login Guard: global renamed from `qrcode` to `slguardQrcode` to avoid clashes with other copies.
 
-var fdwpgQrcode = function() {
+var slguardQrcode = function() {
 
   //---------------------------------------------------------------------
   // qrcode
@@ -2250,7 +2250,7 @@ var fdwpgQrcode = function() {
 // multibyte support
 !function() {
 
-  fdwpgQrcode.stringToBytesFuncs['UTF-8'] = function(s) {
+  slguardQrcode.stringToBytesFuncs['UTF-8'] = function(s) {
     // http://stackoverflow.com/questions/18729405/how-to-convert-utf8-string-to-byte-array
     function toUTF8Array(str) {
       var utf8 = [];
@@ -2294,5 +2294,5 @@ var fdwpgQrcode = function() {
       module.exports = factory();
   }
 }(function () {
-    return fdwpgQrcode;
+    return slguardQrcode;
 }));

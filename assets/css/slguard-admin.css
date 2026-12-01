@@ -1,68 +1,68 @@
-/* FDWP Guard: admin screens and the profile 2FA section. */
-.fdwpg-wrap .fdwpg-title-icon {
+/* Site Login Guard: admin screens and the profile 2FA section. */
+.slguard-wrap .slguard-title-icon {
 	font-size: 28px;
 	width: 28px;
 	height: 28px;
 	margin-right: 6px;
 }
-.fdwpg-wrap .fdwpg-cards {
+.slguard-wrap .slguard-cards {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
 	gap: 12px;
 	margin: 20px 0;
 }
-.fdwpg-wrap .fdwpg-card {
+.slguard-wrap .slguard-card {
 	background: #fff;
 	border: 1px solid #dcdcde;
 	border-radius: 4px;
 	padding: 16px;
 }
-.fdwpg-wrap .fdwpg-card b {
+.slguard-wrap .slguard-card b {
 	display: block;
 	font-size: 26px;
 	line-height: 1.2;
 	margin-bottom: 4px;
 }
-.fdwpg-pill {
+.slguard-pill {
 	display: inline-block;
 	padding: 1px 8px;
 	border-radius: 10px;
 	font-size: 12px;
 	background: #f0f0f1;
 }
-.fdwpg-ok {
+.slguard-ok {
 	background: #d1f0d8;
 	color: #00591a;
 }
-.fdwpg-bad {
+.slguard-bad {
 	background: #fbe0e0;
 	color: #8a1f1f;
 }
-.fdwpg-warn {
+.slguard-warn {
 	background: #fcf0d0;
 	color: #6b4c00;
 }
-.fdwpg-wrap textarea.code {
+.slguard-wrap textarea.code {
 	width: 100%;
 	max-width: 520px;
 }
-.fdwpg-wrap .fdwpg-narrow {
+.slguard-wrap .slguard-narrow {
 	max-width: 720px;
 }
-.fdwpg-wrap .fdwpg-narrow-sm {
+.slguard-wrap .slguard-narrow-sm {
 	max-width: 600px;
 }
-.fdwpg-wrap .fdwpg-mt {
+.slguard-wrap .slguard-mt {
 	margin-top: 20px;
 }
-.fdwpg-wrap .fdwpg-filter {
+.slguard-wrap .slguard-filter {
 	margin: 16px 0;
 }
-.fdwpg-wrap .fdwpg-inline-form {
+.slguard-wrap .slguard-inline-form {
 	display: inline;
 	margin: 0;
 }
-.fdwpg-wrap .fdwpg-link-button {
+.slguard-wrap .slguard-link-button {
 	background: none;
 	border: 0;
 	padding: 0;
@@ -71,52 +71,52 @@
 	cursor: pointer;
 	font-size: inherit;
 }
-.fdwpg-wrap .fdwpg-link-button:hover,
-.fdwpg-wrap .fdwpg-link-button:focus {
+.slguard-wrap .slguard-link-button:hover,
+.slguard-wrap .slguard-link-button:focus {
 	color: #135e96;
 }
-.fdwpg-wrap .button.fdwpg-danger {
+.slguard-wrap .button.slguard-danger {
 	color: #b32d2e;
 }
-.fdwpg-wrap .fdwpg-role {
+.slguard-wrap .slguard-role {
 	display: inline-block;
 	min-width: 170px;
 }
-.fdwpg-notice-form {
+.slguard-notice-form {
 	margin: 0 0 10px;
 }
-.fdwpg-dialog {
+.slguard-dialog {
 	max-width: 420px;
 	border: 1px solid #dcdcde;
 	border-radius: 4px;
 	padding: 20px;
 }
-.fdwpg-dialog::backdrop {
+.slguard-dialog::backdrop {
 	background: rgba(0, 0, 0, 0.4);
 }
-.fdwpg-dialog .fdwpg-dialog-actions {
+.slguard-dialog .slguard-dialog-actions {
 	display: flex;
 	gap: 8px;
 	justify-content: flex-end;
 	margin-top: 16px;
 }
 /* Profile screen. */
-.fdwpg-on {
+.slguard-on {
 	color: #008a20;
 }
-.fdwpg-off {
+.slguard-off {
 	color: #b32d2e;
 }
-.fdwpg-qr-profile {
+.slguard-qr-profile {
 	margin: 10px 0;
 	background: #fff;
 	display: inline-block;
 	padding: 8px;
 }
-.fdwpg-code-input {
+.slguard-code-input {
 	width: 10em;
 }
-.fdwpg-backup-codes {
+.slguard-backup-codes {
 	font-family: monospace;
 	font-size: 15px;
 	columns: 2;

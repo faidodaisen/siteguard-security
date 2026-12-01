@@ -2,7 +2,7 @@
 /**
  * Optional hardening: user enumeration.
  *
- * @package FDWPGuard
+ * @package SiteLoginGuard
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -11,11 +11,11 @@ defined( 'ABSPATH' ) || exit;
  * When `block_user_enum` is on (off by default), visitors who are not logged in cannot list
  * users through REST /wp/v2/users or discover usernames with ?author=N scans.
  */
-class FDWPG_Hardening {
+class SLGUARD_Hardening {
 
 	/** Register hooks. */
 	public static function init() {
-		if ( ! FDWPG_Options::get( 'block_user_enum' ) ) {
+		if ( ! SLGUARD_Options::get( 'block_user_enum' ) ) {
 			return;
 		}
 		add_filter( 'rest_pre_dispatch', array( __CLASS__, 'rest_users' ), 10, 3 );
@@ -36,7 +36,7 @@ class FDWPG_Hardening {
 		}
 		$route = (string) $request->get_route();
 		if ( preg_match( '#^/wp/v2/users(/|$)#', $route ) ) {
-			return new WP_Error( 'fdwpg_rest_users', __( 'Listing users requires authentication.', 'fdwp-guard' ), array( 'status' => 401 ) );
+			return new WP_Error( 'slguard_rest_users', __( 'Listing users requires authentication.', 'site-login-guard' ), array( 'status' => 401 ) );
 		}
 		return $result;
 	}

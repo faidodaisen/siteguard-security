@@ -2,7 +2,7 @@
 /**
  * CAPTCHA integration.
  *
- * @package FDWPGuard
+ * @package SiteLoginGuard
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -22,13 +22,13 @@ defined( 'ABSPATH' ) || exit;
  * token) the `captcha_fail_open` option decides: 'none' (refuse), 'admins' (let logins of
  * administrators through; default), 'all' (let everything through).
  */
-class FDWPG_Captcha {
+class SLGUARD_Captcha {
 
 	/** Provider keys (labels: providers(), translated, only after init). */
 	const PROVIDER_KEYS = array( 'none', 'recaptcha_v2', 'recaptcha_v3', 'turnstile' );
 
-	const API_HANDLE = 'fdwpg-captcha-api';
-	const JS_HANDLE  = 'fdwpg-captcha';
+	const API_HANDLE = 'slguard-captcha-api';
+	const JS_HANDLE  = 'slguard-captcha';
 
 	/**
 	 * Per-request verification cache, keyed by expected action.
@@ -49,7 +49,7 @@ class FDWPG_Captcha {
 		if ( ! self::active() ) {
 			return;
 		}
-		$o = FDWPG_Options::all();
+		$o = SLGUARD_Options::all();
 
 		add_action( 'login_enqueue_scripts', array( __CLASS__, 'login_assets' ) );
 		add_filter( 'login_body_class', array( __CLASS__, 'login_body_class' ) );
@@ -88,10 +88,10 @@ class FDWPG_Captcha {
 	 */
 	public static function providers() {
 		return array(
-			'none'         => __( 'Disabled', 'fdwp-guard' ),
-			'recaptcha_v2' => __( 'Google reCAPTCHA v2 (checkbox)', 'fdwp-guard' ),
-			'recaptcha_v3' => __( 'Google reCAPTCHA v3 (invisible)', 'fdwp-guard' ),
-			'turnstile'    => __( 'Cloudflare Turnstile', 'fdwp-guard' ),
+			'none'         => __( 'Disabled', 'site-login-guard' ),
+			'recaptcha_v2' => __( 'Google reCAPTCHA v2 (checkbox)', 'site-login-guard' ),
+			'recaptcha_v3' => __( 'Google reCAPTCHA v3 (invisible)', 'site-login-guard' ),
+			'turnstile'    => __( 'Cloudflare Turnstile', 'site-login-guard' ),
 		);
 	}
 
@@ -102,9 +102,9 @@ class FDWPG_Captcha {
 	 */
 	public static function fail_open_modes() {
 		return array(
-			'none'   => __( 'Refuse every submission (fail closed)', 'fdwp-guard' ),
-			'admins' => __( 'Let administrator logins through, refuse the rest (recommended)', 'fdwp-guard' ),
-			'all'    => __( 'Let every submission through (fail open)', 'fdwp-guard' ),
+			'none'   => __( 'Refuse every submission (fail closed)', 'site-login-guard' ),
+			'admins' => __( 'Let administrator logins through, refuse the rest (recommended)', 'site-login-guard' ),
+			'all'    => __( 'Let every submission through (fail open)', 'site-login-guard' ),
 		);
 	}
 
@@ -114,7 +114,7 @@ class FDWPG_Captcha {
 	 * @return bool
 	 */
 	public static function active() {
-		$o = FDWPG_Options::all();
+		$o = SLGUARD_Options::all();
 		return in_array( $o['captcha_provider'], self::PROVIDER_KEYS, true ) && 'none' !== $o['captcha_provider']
 			&& '' !== trim( (string) $o['captcha_site_key'] ) && '' !== trim( (string) $o['captcha_secret_key'] );
 	}
@@ -143,13 +143,13 @@ class FDWPG_Captcha {
 	 * @return string
 	 */
 	private static function script_url() {
-		$p = FDWPG_Options::get( 'captcha_provider' );
+		$p = SLGUARD_Options::get( 'captcha_provider' );
 		// phpcs:disable PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- the provider's own widget script; cannot be bundled, declared under readme "External services".
 		if ( 'turnstile' === $p ) {
 			return 'https://challenges.cloudflare.com/turnstile/v0/api.js';
 		}
 		if ( 'recaptcha_v3' === $p ) {
-			return 'https://www.google.com/recaptcha/api.js?render=' . rawurlencode( FDWPG_Options::get( 'captcha_site_key' ) );
+			return 'https://www.google.com/recaptcha/api.js?render=' . rawurlencode( SLGUARD_Options::get( 'captcha_site_key' ) );
 		}
 		return 'https://www.google.com/recaptcha/api.js';
 		// phpcs:enable PluginCheck.CodeAnalysis.Offloading.OffloadedContent
@@ -161,19 +161,19 @@ class FDWPG_Captcha {
 	 * @param bool $lazy Load the provider script only on first interaction with the form.
 	 */
 	private static function enqueue( $lazy ) {
-		$p = (string) FDWPG_Options::get( 'captcha_provider' );
-		wp_enqueue_script( self::JS_HANDLE, FDWPG_URL . 'assets/js/fdwpg-captcha.js', array(), FDWPG_VERSION, true );
+		$p = (string) SLGUARD_Options::get( 'captcha_provider' );
+		wp_enqueue_script( self::JS_HANDLE, SLGUARD_URL . 'assets/js/slguard-captcha.js', array(), SLGUARD_VERSION, true );
 		static $configured = false;
 		if ( ! $configured ) {
 			$configured = true;
 			wp_add_inline_script(
 				self::JS_HANDLE,
-				'window.fdwpgCaptcha = ' . wp_json_encode(
+				'window.slguardCaptcha = ' . wp_json_encode(
 					array(
 						'provider'  => $p,
-						'siteKey'   => (string) FDWPG_Options::get( 'captcha_site_key' ),
+						'siteKey'   => (string) SLGUARD_Options::get( 'captcha_site_key' ),
 						'scriptUrl' => self::script_url(),
-						'errorText' => __( 'The security check could not load. Please reload the page and try again.', 'fdwp-guard' ),
+						'errorText' => __( 'The security check could not load. Please reload the page and try again.', 'site-login-guard' ),
 					)
 				) . ';',
 				'before'
@@ -198,7 +198,7 @@ class FDWPG_Captcha {
 
 	/** Login screen stylesheet. */
 	public static function login_assets() {
-		wp_enqueue_style( 'fdwpg-login', FDWPG_URL . 'assets/css/fdwpg-login.css', array( 'login' ), FDWPG_VERSION );
+		wp_enqueue_style( 'slguard-login', SLGUARD_URL . 'assets/css/slguard-login.css', array( 'login' ), SLGUARD_VERSION );
 	}
 
 	/**
@@ -208,8 +208,8 @@ class FDWPG_Captcha {
 	 * @return string[]
 	 */
 	public static function login_body_class( $classes ) {
-		if ( 'recaptcha_v2' === FDWPG_Options::get( 'captcha_provider' ) ) {
-			$classes[] = 'fdwpg-wide-captcha';
+		if ( 'recaptcha_v2' === SLGUARD_Options::get( 'captcha_provider' ) ) {
+			$classes[] = 'slguard-wide-captcha';
 		}
 		return $classes;
 	}
@@ -243,23 +243,23 @@ class FDWPG_Captcha {
 		++$count;
 		$lazy = true === $lazy;
 		self::enqueue( $lazy );
-		$p      = FDWPG_Options::get( 'captcha_provider' );
-		$key    = (string) FDWPG_Options::get( 'captcha_site_key' );
+		$p      = SLGUARD_Options::get( 'captcha_provider' );
+		$key    = (string) SLGUARD_Options::get( 'captcha_site_key' );
 		$action = self::action_for_hook( (string) current_action() );
-		echo '<div class="fdwpg-captcha"' . ( $lazy ? ' data-fdwpg-lazy="1"' : '' ) . '><input type="hidden" name="fdwpg_captcha" value="1">';
+		echo '<div class="slguard-captcha"' . ( $lazy ? ' data-slguard-lazy="1"' : '' ) . '><input type="hidden" name="slguard_captcha" value="1">';
 		if ( 'turnstile' === $p ) {
 			echo '<div class="cf-turnstile" data-sitekey="' . esc_attr( $key ) . '" data-action="' . esc_attr( $action ) . '"></div>';
 		} elseif ( 'recaptcha_v2' === $p ) {
 			echo '<div class="g-recaptcha" data-sitekey="' . esc_attr( $key ) . '"></div>';
 		} else {
-			echo '<input type="hidden" name="g-recaptcha-response" class="fdwpg-rc3" id="' . esc_attr( 'fdwpg-rc3-' . $count ) . '" data-action="' . esc_attr( $action ) . '" value="">';
+			echo '<input type="hidden" name="g-recaptcha-response" class="slguard-rc3" id="' . esc_attr( 'slguard-rc3-' . $count ) . '" data-action="' . esc_attr( $action ) . '" value="">';
 		}
 		echo '</div>';
 	}
 
 	/** Comment form: skipped for logged-in users when set; provider script loads lazily. */
 	public static function render_comment() {
-		if ( FDWPG_Options::get( 'captcha_skip_logged_in' ) && is_user_logged_in() ) {
+		if ( SLGUARD_Options::get( 'captcha_skip_logged_in' ) && is_user_logged_in() ) {
 			return;
 		}
 		self::render( true );
@@ -283,7 +283,7 @@ class FDWPG_Captcha {
 		 *
 		 * @param string[] $hosts Hostnames.
 		 */
-		return array_unique( array_map( 'strtolower', (array) apply_filters( 'fdwpg_captcha_hostnames', $hosts ) ) );
+		return array_unique( array_map( 'strtolower', (array) apply_filters( 'slguard_captcha_hostnames', $hosts ) ) );
 	}
 
 	/**
@@ -297,11 +297,11 @@ class FDWPG_Captcha {
 			return self::$verified[ $action ];
 		}
 		self::$unreachable = false;
-		if ( FDWPG_IP::is_whitelisted() ) {
+		if ( SLGUARD_IP::is_whitelisted() ) {
 			self::$verified[ $action ] = true;
 			return true;
 		}
-		$p     = FDWPG_Options::get( 'captcha_provider' );
+		$p     = SLGUARD_Options::get( 'captcha_provider' );
 		$field = 'turnstile' === $p ? 'cf-turnstile-response' : 'g-recaptcha-response';
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- the CAPTCHA token is the anti-automation check itself.
 		$token = isset( $_POST[ $field ] ) ? sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) : '';
@@ -320,9 +320,9 @@ class FDWPG_Captcha {
 			array(
 				'timeout' => 10,
 				'body'    => array(
-					'secret'   => FDWPG_Options::get( 'captcha_secret_key' ),
+					'secret'   => SLGUARD_Options::get( 'captcha_secret_key' ),
 					'response' => $token,
-					'remoteip' => FDWPG_IP::current(),
+					'remoteip' => SLGUARD_IP::current(),
 				),
 			)
 		);
@@ -330,7 +330,7 @@ class FDWPG_Captcha {
 		if ( is_wp_error( $res ) || $code >= 500 || 0 === $code ) {
 			self::$unreachable = true;
 			/* translators: %s: error message or HTTP status. */
-			FDWPG_BruteForce::log( 'captcha_error', '', sprintf( __( 'Provider unreachable: %s', 'fdwp-guard' ), is_wp_error( $res ) ? $res->get_error_message() : 'HTTP ' . $code ) );
+			SLGUARD_BruteForce::log( 'captcha_error', '', sprintf( __( 'Provider unreachable: %s', 'site-login-guard' ), is_wp_error( $res ) ? $res->get_error_message() : 'HTTP ' . $code ) );
 			self::$verified[ $action ] = false;
 			return false;
 		}
@@ -339,10 +339,10 @@ class FDWPG_Captcha {
 		if ( $ok && ! empty( $body['hostname'] ) && ! in_array( strtolower( (string) $body['hostname'] ), self::allowed_hosts(), true ) ) {
 			$ok = false;
 			/* translators: %s: hostname reported by the CAPTCHA provider. */
-			FDWPG_BruteForce::log( 'captcha_fail', '', sprintf( __( 'Token solved on another host: %s', 'fdwp-guard' ), sanitize_text_field( (string) $body['hostname'] ) ) );
+			SLGUARD_BruteForce::log( 'captcha_fail', '', sprintf( __( 'Token solved on another host: %s', 'site-login-guard' ), sanitize_text_field( (string) $body['hostname'] ) ) );
 		}
 		if ( $ok && 'recaptcha_v3' === $p ) {
-			$ok = isset( $body['score'] ) && (float) $body['score'] >= (float) FDWPG_Options::get( 'captcha_v3_score' )
+			$ok = isset( $body['score'] ) && (float) $body['score'] >= (float) SLGUARD_Options::get( 'captcha_v3_score' )
 				&& isset( $body['action'] ) && $action === $body['action'];
 		}
 		if ( $ok && 'turnstile' === $p && ! empty( $body['action'] ) && $action !== $body['action'] ) {
@@ -352,7 +352,7 @@ class FDWPG_Captcha {
 			$codes = implode( ',', array_map( 'sanitize_key', (array) $body['error-codes'] ) );
 			if ( preg_match( '/invalid-input-secret|missing-input-secret|invalid-keys|sitekey-secret-mismatch/', $codes ) ) {
 				/* translators: %s: provider error codes. */
-				FDWPG_BruteForce::log( 'captcha_error', '', sprintf( __( 'Provider says the secret key is wrong: %s', 'fdwp-guard' ), $codes ) );
+				SLGUARD_BruteForce::log( 'captcha_error', '', sprintf( __( 'Provider says the secret key is wrong: %s', 'site-login-guard' ), $codes ) );
 			}
 		}
 		self::$verified[ $action ] = $ok;
@@ -369,7 +369,7 @@ class FDWPG_Captcha {
 		if ( ! self::$unreachable ) {
 			return false;
 		}
-		$mode = (string) FDWPG_Options::get( 'captcha_fail_open' );
+		$mode = (string) SLGUARD_Options::get( 'captcha_fail_open' );
 		if ( 'all' === $mode ) {
 			return true;
 		}
@@ -389,7 +389,7 @@ class FDWPG_Captcha {
 	 * @return string
 	 */
 	private static function message() {
-		return '<strong>' . esc_html__( 'Error:', 'fdwp-guard' ) . '</strong> ' . esc_html__( 'Please complete the CAPTCHA verification.', 'fdwp-guard' );
+		return '<strong>' . esc_html__( 'Error:', 'site-login-guard' ) . '</strong> ' . esc_html__( 'Please complete the CAPTCHA verification.', 'site-login-guard' );
 	}
 
 	/**
@@ -409,8 +409,8 @@ class FDWPG_Captcha {
 		}
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- only checks which form posted; WooCommerce verifies its own nonce.
 		$core = self::is_login_page() && isset( $_POST['log'] );
-		$wc   = FDWPG_Options::get( 'captcha_woocommerce' ) && isset( $_POST['woocommerce-login-nonce'] );
-		$ours = isset( $_POST['fdwpg_captcha'] );
+		$wc   = SLGUARD_Options::get( 'captcha_woocommerce' ) && isset( $_POST['woocommerce-login-nonce'] );
+		$ours = isset( $_POST['slguard_captcha'] );
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		if ( ! $core && ! $wc && ! $ours ) {
 			return $user;
@@ -418,7 +418,7 @@ class FDWPG_Captcha {
 		if ( self::verify( 'login' ) || self::fail_open( (string) $username ) ) {
 			return $user;
 		}
-		return new WP_Error( 'fdwpg_captcha', self::message() );
+		return new WP_Error( 'slguard_captcha', self::message() );
 	}
 
 	/**
@@ -429,7 +429,7 @@ class FDWPG_Captcha {
 	 */
 	public static function check_core_register( $errors ) {
 		if ( self::is_login_page() && self::is_post() && is_wp_error( $errors ) && ! self::verify( 'register' ) && ! self::fail_open() ) {
-			$errors->add( 'fdwpg_captcha', self::message() );
+			$errors->add( 'slguard_captcha', self::message() );
 		}
 		return $errors;
 	}
@@ -443,11 +443,11 @@ class FDWPG_Captcha {
 		if ( ! self::is_post() || ! is_wp_error( $errors ) ) {
 			return;
 		}
-		$core = FDWPG_Options::get( 'captcha_lostpass' ) && self::is_login_page();
+		$core = SLGUARD_Options::get( 'captcha_lostpass' ) && self::is_login_page();
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- only checks which form posted; WooCommerce verifies its own nonce.
-		$wc = FDWPG_Options::get( 'captcha_woocommerce' ) && isset( $_POST['woocommerce-lost-password-nonce'] );
+		$wc = SLGUARD_Options::get( 'captcha_woocommerce' ) && isset( $_POST['woocommerce-lost-password-nonce'] );
 		if ( ( $core || $wc ) && ! self::verify( 'lostpassword' ) && ! self::fail_open() ) {
-			$errors->add( 'fdwpg_captcha', self::message() );
+			$errors->add( 'slguard_captcha', self::message() );
 		}
 	}
 
@@ -460,7 +460,7 @@ class FDWPG_Captcha {
 	public static function check_wc_register( $errors ) {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- only checks which form posted; WooCommerce verifies its own nonce.
 		if ( self::is_post() && isset( $_POST['woocommerce-register-nonce'] ) && is_wp_error( $errors ) && ! self::verify( 'register' ) && ! self::fail_open() ) {
-			$errors->add( 'fdwpg_captcha', self::message() );
+			$errors->add( 'slguard_captcha', self::message() );
 		}
 		return $errors;
 	}
@@ -479,13 +479,13 @@ class FDWPG_Captcha {
 		if ( ! empty( $data['comment_type'] ) && 'comment' !== $data['comment_type'] ) {
 			return $data;
 		}
-		if ( FDWPG_Options::get( 'captcha_skip_logged_in' ) && is_user_logged_in() ) {
+		if ( SLGUARD_Options::get( 'captcha_skip_logged_in' ) && is_user_logged_in() ) {
 			return $data;
 		}
 		if ( ! self::verify( 'comment' ) && ! self::fail_open() ) {
 			wp_die(
 				wp_kses_post( self::message() ),
-				esc_html__( 'CAPTCHA failed', 'fdwp-guard' ),
+				esc_html__( 'CAPTCHA failed', 'site-login-guard' ),
 				array(
 					'response'  => 403,
 					'back_link' => true,

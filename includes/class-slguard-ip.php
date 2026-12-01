@@ -2,7 +2,7 @@
 /**
  * Client IP detection and IP list matching.
  *
- * @package FDWPGuard
+ * @package SiteLoginGuard
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -16,18 +16,18 @@ defined( 'ABSPATH' ) || exit;
  *    networks when the list is empty). X-Forwarded-For is read right-to-left, skipping trusted
  *    hops, because left-most entries are whatever the client chose to send.
  */
-class FDWPG_IP {
+class SLGUARD_IP {
 
 	/** Supported detection methods ($_SERVER keys). Labels: method_labels(). */
 	const METHODS = array( 'REMOTE_ADDR', 'HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR', 'HTTP_X_REAL_IP' );
 
-	/** Fallback list, https://www.cloudflare.com/ips/ (filter `fdwpg_cloudflare_ranges`, optional weekly refresh). */
+	/** Fallback list, https://www.cloudflare.com/ips/ (filter `slguard_cloudflare_ranges`, optional weekly refresh). */
 	const CLOUDFLARE = "173.245.48.0/20\n103.21.244.0/22\n103.22.200.0/22\n103.31.4.0/22\n141.101.64.0/18\n108.162.192.0/18\n190.93.240.0/20\n188.114.96.0/20\n197.234.240.0/22\n198.41.128.0/17\n162.158.0.0/15\n104.16.0.0/13\n104.24.0.0/14\n172.64.0.0/13\n131.0.72.0/22\n2400:cb00::/32\n2606:4700::/32\n2803:f800::/32\n2405:b500::/32\n2405:8100::/32\n2a06:98c0::/29\n2c0f:f248::/32";
 
 	const PRIVATE_NETS = "10.0.0.0/8\n172.16.0.0/12\n192.168.0.0/16\n127.0.0.0/8\n100.64.0.0/10\n::1/128\nfc00::/7\nfe80::/10";
 
 	/** Site option holding refreshed Cloudflare ranges. */
-	const CF_OPTION = 'fdwpg_cf_ranges';
+	const CF_OPTION = 'slguard_cf_ranges';
 
 	/**
 	 * Resolved client IP for this request.
@@ -56,10 +56,10 @@ class FDWPG_IP {
 	 */
 	public static function method_labels() {
 		return array(
-			'REMOTE_ADDR'           => __( 'REMOTE_ADDR (default, safest)', 'fdwp-guard' ),
-			'HTTP_CF_CONNECTING_IP' => __( 'CF-Connecting-IP (site behind Cloudflare)', 'fdwp-guard' ),
-			'HTTP_X_FORWARDED_FOR'  => __( 'X-Forwarded-For (behind proxy / load balancer)', 'fdwp-guard' ),
-			'HTTP_X_REAL_IP'        => __( 'X-Real-IP (nginx reverse proxy)', 'fdwp-guard' ),
+			'REMOTE_ADDR'           => __( 'REMOTE_ADDR (default, safest)', 'site-login-guard' ),
+			'HTTP_CF_CONNECTING_IP' => __( 'CF-Connecting-IP (site behind Cloudflare)', 'site-login-guard' ),
+			'HTTP_X_FORWARDED_FOR'  => __( 'X-Forwarded-For (behind proxy / load balancer)', 'site-login-guard' ),
+			'HTTP_X_REAL_IP'        => __( 'X-Real-IP (nginx reverse proxy)', 'site-login-guard' ),
 		);
 	}
 
@@ -95,7 +95,7 @@ class FDWPG_IP {
 			 *
 			 * @param string $list Newline-separated CIDR list.
 			 */
-			$list = (string) apply_filters( 'fdwpg_cloudflare_ranges', $list );
+			$list = (string) apply_filters( 'slguard_cloudflare_ranges', $list );
 		}
 		self::$cf = $list;
 		return $list;
@@ -205,7 +205,7 @@ class FDWPG_IP {
 		if ( null !== self::$ip ) {
 			return self::$ip;
 		}
-		self::$ip = self::resolve( (string) FDWPG_Options::get( 'ip_method' ) );
+		self::$ip = self::resolve( (string) SLGUARD_Options::get( 'ip_method' ) );
 		return self::$ip;
 	}
 
@@ -263,7 +263,7 @@ class FDWPG_IP {
 	 * @return array|false
 	 */
 	public static function misconfiguration() {
-		if ( 'REMOTE_ADDR' !== (string) FDWPG_Options::get( 'ip_method' ) ) {
+		if ( 'REMOTE_ADDR' !== (string) SLGUARD_Options::get( 'ip_method' ) ) {
 			return false;
 		}
 		$peer = self::peer();
@@ -308,7 +308,7 @@ class FDWPG_IP {
 	 * @return bool
 	 */
 	public static function is_trusted_proxy( $ip ) {
-		$list = trim( (string) FDWPG_Options::get( 'trusted_proxies' ) );
+		$list = trim( (string) SLGUARD_Options::get( 'trusted_proxies' ) );
 		return self::in_list( $ip, '' !== $list ? $list : self::PRIVATE_NETS );
 	}
 
@@ -414,7 +414,7 @@ class FDWPG_IP {
 	 * @return bool
 	 */
 	public static function is_whitelisted( $ip = null ) {
-		return self::in_list( $ip ? $ip : self::current(), FDWPG_Options::get( 'whitelist' ) );
+		return self::in_list( $ip ? $ip : self::current(), SLGUARD_Options::get( 'whitelist' ) );
 	}
 
 	/**
@@ -425,7 +425,7 @@ class FDWPG_IP {
 	 */
 	public static function is_blacklisted( $ip = null ) {
 		$ip = $ip ? $ip : self::current();
-		return ! self::is_whitelisted( $ip ) && self::in_list( $ip, FDWPG_Options::get( 'blacklist' ) );
+		return ! self::is_whitelisted( $ip ) && self::in_list( $ip, SLGUARD_Options::get( 'blacklist' ) );
 	}
 
 	/**
@@ -435,7 +435,7 @@ class FDWPG_IP {
 	 * @return bool
 	 */
 	public static function refresh_cloudflare() {
-		if ( ! FDWPG_Options::get( 'cf_refresh' ) ) {
+		if ( ! SLGUARD_Options::get( 'cf_refresh' ) ) {
 			return false;
 		}
 		$parts = array();

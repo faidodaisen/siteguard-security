@@ -1,11 +1,11 @@
 /**
- * FDWP Guard admin: confirmation dialog for destructive actions.
- * Forms with data-fdwpg-confirm="Question?" ask in a native <dialog> before submitting.
+ * Site Login Guard admin: confirmation dialog for destructive actions.
+ * Forms with data-slguard-confirm="Question?" ask in a native <dialog> before submitting.
  */
 ( function () {
 	'use strict';
 
-	var cfg = window.fdwpgAdmin || {};
+	var cfg = window.slguardAdmin || {};
 
 	function ask( question, onYes ) {
 		if ( typeof window.HTMLDialogElement !== 'function' ) {
@@ -15,15 +15,15 @@
 			return;
 		}
 		var dlg = document.createElement( 'dialog' );
-		dlg.className = 'fdwpg-dialog';
-		dlg.setAttribute( 'aria-labelledby', 'fdwpg-dialog-text' );
+		dlg.className = 'slguard-dialog';
+		dlg.setAttribute( 'aria-labelledby', 'slguard-dialog-text' );
 
 		var p = document.createElement( 'p' );
-		p.id = 'fdwpg-dialog-text';
+		p.id = 'slguard-dialog-text';
 		p.textContent = question;
 
 		var actions = document.createElement( 'div' );
-		actions.className = 'fdwpg-dialog-actions';
+		actions.className = 'slguard-dialog-actions';
 
 		var cancel = document.createElement( 'button' );
 		cancel.type = 'button';
@@ -60,15 +60,15 @@
 
 	document.addEventListener( 'submit', function ( e ) {
 		var form = e.target;
-		if ( ! form || ! form.hasAttribute || ! form.hasAttribute( 'data-fdwpg-confirm' ) ) {
+		if ( ! form || ! form.hasAttribute || ! form.hasAttribute( 'data-slguard-confirm' ) ) {
 			return;
 		}
-		if ( form.getAttribute( 'data-fdwpg-confirmed' ) === '1' ) {
+		if ( form.getAttribute( 'data-slguard-confirmed' ) === '1' ) {
 			return;
 		}
 		e.preventDefault();
-		ask( form.getAttribute( 'data-fdwpg-confirm' ), function () {
-			form.setAttribute( 'data-fdwpg-confirmed', '1' );
+		ask( form.getAttribute( 'data-slguard-confirm' ), function () {
+			form.setAttribute( 'data-slguard-confirmed', '1' );
 			HTMLFormElement.prototype.submit.call( form );
 		} );
 	}, true );

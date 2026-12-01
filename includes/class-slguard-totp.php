@@ -2,7 +2,7 @@
 /**
  * TOTP.
  *
- * @package FDWPGuard
+ * @package SiteLoginGuard
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * RFC 6238 TOTP (SHA1, 6 digits, 30s) + RFC 4648 base32.
  */
-class FDWPG_TOTP {
+class SLGUARD_TOTP {
 
 	const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 

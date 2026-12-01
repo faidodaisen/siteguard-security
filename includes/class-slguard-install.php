@@ -2,22 +2,22 @@
 /**
  * Schema, activation, cron.
  *
- * @package FDWPGuard
+ * @package SiteLoginGuard
  */
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Per-site tables:
- *  {prefix}fdwpg_ips  - live brute-force state per IP (IPv6 per /64).
- *  {prefix}fdwpg_log  - history of login events.
+ *  {prefix}slguard_ips  - live brute-force state per IP (IPv6 per /64).
+ *  {prefix}slguard_log  - history of login events.
  * Multisite: every site gets its own tables + cron (created lazily on first load, or at
  * network activation / new-site creation).
  */
-class FDWPG_Install {
+class SLGUARD_Install {
 
-	const CRON_HOOK   = 'fdwpg_daily';
-	const WEEKLY_HOOK = 'fdwpg_weekly';
+	const CRON_HOOK   = 'slguard_daily';
+	const WEEKLY_HOOK = 'slguard_weekly';
 	const LEGACY      = 'siteguard-security/siteguard-security.php';
 
 	/**
@@ -31,7 +31,7 @@ class FDWPG_Install {
 	public static function init() {
 		self::maybe_upgrade();
 		add_action( self::CRON_HOOK, array( __CLASS__, 'prune_logs' ) );
-		add_action( self::WEEKLY_HOOK, array( 'FDWPG_IP', 'refresh_cloudflare' ) );
+		add_action( self::WEEKLY_HOOK, array( 'SLGUARD_IP', 'refresh_cloudflare' ) );
 		add_action( 'wp_initialize_site', array( __CLASS__, 'new_site' ), 200 );
 		add_action( 'admin_notices', array( __CLASS__, 'legacy_notice' ) );
 		add_action( 'network_admin_notices', array( __CLASS__, 'legacy_notice' ) );
@@ -53,7 +53,7 @@ class FDWPG_Install {
 	 */
 	public static function table_ips() {
 		global $wpdb;
-		return $wpdb->prefix . 'fdwpg_ips';
+		return $wpdb->prefix . 'slguard_ips';
 	}
 
 	/**
@@ -63,7 +63,7 @@ class FDWPG_Install {
 	 */
 	public static function table_log() {
 		global $wpdb;
-		return $wpdb->prefix . 'fdwpg_log';
+		return $wpdb->prefix . 'slguard_log';
 	}
 
 	/**
@@ -92,16 +92,16 @@ class FDWPG_Install {
 		} else {
 			self::activate_site();
 		}
-		FDWPG_Migration::migrate_usermeta();
+		SLGUARD_Migration::migrate_usermeta();
 		self::deactivate_legacy( $network_wide );
 	}
 
 	/** Activate on the current site. */
 	private static function activate_site() {
 		self::create_tables();
-		FDWPG_Migration::migrate_site();
-		if ( false === get_option( FDWPG_Options::KEY ) ) {
-			add_option( FDWPG_Options::KEY, FDWPG_Options::defaults(), '', true );
+		SLGUARD_Migration::migrate_site();
+		if ( false === get_option( SLGUARD_Options::KEY ) ) {
+			add_option( SLGUARD_Options::KEY, SLGUARD_Options::defaults(), '', true );
 		}
 		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', self::CRON_HOOK );
@@ -127,9 +127,9 @@ class FDWPG_Install {
 		}
 		deactivate_plugins( self::LEGACY, false, $network ); // Not silent: its own hook clears its cron.
 		if ( $network || $network_wide ) {
-			update_site_option( 'fdwpg_legacy_notice', 1 );
+			update_site_option( 'slguard_legacy_notice', 1 );
 		} else {
-			update_option( 'fdwpg_legacy_notice', 1, false );
+			update_option( 'slguard_legacy_notice', 1, false );
 		}
 	}
 
@@ -138,18 +138,18 @@ class FDWPG_Install {
 		if ( ! current_user_can( 'activate_plugins' ) ) {
 			return;
 		}
-		$site = (bool) get_option( 'fdwpg_legacy_notice' );
-		$net  = is_multisite() && (bool) get_site_option( 'fdwpg_legacy_notice' );
+		$site = (bool) get_option( 'slguard_legacy_notice' );
+		$net  = is_multisite() && (bool) get_site_option( 'slguard_legacy_notice' );
 		if ( ! $site && ! $net ) {
 			return;
 		}
 		if ( $site ) {
-			delete_option( 'fdwpg_legacy_notice' );
+			delete_option( 'slguard_legacy_notice' );
 		}
 		if ( $net ) {
-			delete_site_option( 'fdwpg_legacy_notice' );
+			delete_site_option( 'slguard_legacy_notice' );
 		}
-		echo '<div class="notice notice-info is-dismissible"><p>' . esc_html__( 'FDWP Guard replaces SiteGuard Security. The old plugin was deactivated, and its settings, logs, lockouts and every user\'s two-factor set-up were copied over. You can delete SiteGuard Security from the Plugins screen.', 'fdwp-guard' ) . '</p></div>';
+		echo '<div class="notice notice-info is-dismissible"><p>' . esc_html__( 'Site Login Guard replaces SiteGuard Security. The old plugin was deactivated, and its settings, logs, lockouts and every user\'s two-factor set-up were copied over. You can delete SiteGuard Security from the Plugins screen.', 'site-login-guard' ) . '</p></div>';
 	}
 
 	/**
@@ -161,7 +161,7 @@ class FDWPG_Install {
 		if ( ! function_exists( 'is_plugin_active_for_network' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
-		if ( is_object( $site ) && isset( $site->blog_id ) && is_plugin_active_for_network( plugin_basename( FDWPG_FILE ) ) ) {
+		if ( is_object( $site ) && isset( $site->blog_id ) && is_plugin_active_for_network( plugin_basename( SLGUARD_FILE ) ) ) {
 			switch_to_blog( (int) $site->blog_id );
 			self::activate_site();
 			restore_current_blog();
@@ -194,21 +194,21 @@ class FDWPG_Install {
 
 	/** Create/upgrade the schema when the stored DB version differs; migrate legacy data. */
 	public static function maybe_upgrade() {
-		if ( get_option( 'fdwpg_db_version' ) !== FDWPG_DB_VERSION ) {
+		if ( get_option( 'slguard_db_version' ) !== SLGUARD_DB_VERSION ) {
 			// Throttle retries when the DB user cannot create tables.
-			if ( get_transient( 'fdwpg_db_retry' ) ) {
+			if ( get_transient( 'slguard_db_retry' ) ) {
 				return;
 			}
 			if ( ! self::create_tables() ) {
-				set_transient( 'fdwpg_db_retry', 1, 5 * MINUTE_IN_SECONDS );
+				set_transient( 'slguard_db_retry', 1, 5 * MINUTE_IN_SECONDS );
 				return;
 			}
 		}
-		if ( ! get_option( FDWPG_Migration::SITE_FLAG ) ) {
-			FDWPG_Migration::migrate_site();
+		if ( ! get_option( SLGUARD_Migration::SITE_FLAG ) ) {
+			SLGUARD_Migration::migrate_site();
 		}
-		if ( ! get_site_option( FDWPG_Migration::META_FLAG ) ) {
-			FDWPG_Migration::migrate_usermeta();
+		if ( ! get_site_option( SLGUARD_Migration::META_FLAG ) ) {
+			SLGUARD_Migration::migrate_usermeta();
 		}
 	}
 
@@ -219,7 +219,7 @@ class FDWPG_Install {
 	 */
 	public static function tables_ok() {
 		if ( null === self::$ok || is_multisite() ) {
-			self::$ok = get_option( 'fdwpg_db_version' ) === FDWPG_DB_VERSION;
+			self::$ok = get_option( 'slguard_db_version' ) === SLGUARD_DB_VERSION;
 		}
 		return self::$ok;
 	}
@@ -271,8 +271,8 @@ class FDWPG_Install {
 
 		$ok = self::table_exists( $ips ) && self::table_exists( $log );
 		if ( $ok ) {
-			update_option( 'fdwpg_db_version', FDWPG_DB_VERSION, true );
-			delete_transient( 'fdwpg_db_retry' );
+			update_option( 'slguard_db_version', SLGUARD_DB_VERSION, true );
+			delete_transient( 'slguard_db_retry' );
 		}
 		self::$ok = $ok;
 		return $ok;
@@ -297,7 +297,7 @@ class FDWPG_Install {
 			return;
 		}
 		$log    = self::table_log();
-		$days   = max( 1, (int) FDWPG_Options::get( 'log_days' ) );
+		$days   = max( 1, (int) SLGUARD_Options::get( 'log_days' ) );
 		$cutoff = time() - $days * DAY_IN_SECONDS;
 		for ( $i = 0; $i < 50; $i++ ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- plugin's own log table.
@@ -308,7 +308,7 @@ class FDWPG_Install {
 		}
 
 		// Hard cap on rows, so a botnet flood cannot fill the disk.
-		$max = max( 1000, (int) FDWPG_Options::get( 'log_max_rows' ) );
+		$max = max( 1000, (int) SLGUARD_Options::get( 'log_max_rows' ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- plugin's own log table.
 		$edge = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i ORDER BY id DESC LIMIT 1 OFFSET %d', $log, $max ) );
 		if ( $edge > 0 ) {
@@ -321,7 +321,7 @@ class FDWPG_Install {
 			}
 		}
 
-		$reset = max( 1, (int) FDWPG_Options::get( 'reset_hours' ) ) * HOUR_IN_SECONDS;
+		$reset = max( 1, (int) SLGUARD_Options::get( 'reset_hours' ) ) * HOUR_IN_SECONDS;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- plugin's own lockout table.
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE locked_until < %d AND last_fail < %d LIMIT 50000', self::table_ips(), time(), time() - max( $reset, DAY_IN_SECONDS ) ) );
 	}

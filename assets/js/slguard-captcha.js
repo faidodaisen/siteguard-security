@@ -1,16 +1,16 @@
 /**
- * FDWP Guard: CAPTCHA helper.
+ * Site Login Guard: CAPTCHA helper.
  *
  * - reCAPTCHA v3: fetches a token (with the form's action) right before submit.
  * - Lazy forms (comments): the provider script is only loaded on the first focus /
  *   pointer / key interaction with the form, so visitors who never comment never
  *   contact the provider.
- * Configuration comes from window.fdwpgCaptcha (added with wp_add_inline_script).
+ * Configuration comes from window.slguardCaptcha (added with wp_add_inline_script).
  */
 ( function () {
 	'use strict';
 
-	var cfg = window.fdwpgCaptcha || {};
+	var cfg = window.slguardCaptcha || {};
 	var loaded = false;
 
 	function loadProvider() {
@@ -31,7 +31,7 @@
 		if ( ! p ) {
 			p = document.createElement( 'p' );
 			p.id = id;
-			p.className = 'fdwpg-captcha-error';
+			p.className = 'slguard-captcha-error';
 			p.setAttribute( 'role', 'alert' );
 			input.parentNode.appendChild( p );
 		}
@@ -112,11 +112,11 @@
 	}
 
 	function init() {
-		var inputs = document.querySelectorAll( 'input.fdwpg-rc3' );
+		var inputs = document.querySelectorAll( 'input.slguard-rc3' );
 		for ( var i = 0; i < inputs.length; i++ ) {
 			bindV3( inputs[ i ] );
 		}
-		var lazy = document.querySelectorAll( '.fdwpg-captcha[data-fdwpg-lazy]' );
+		var lazy = document.querySelectorAll( '.slguard-captcha[data-slguard-lazy]' );
 		for ( var j = 0; j < lazy.length; j++ ) {
 			bindLazy( lazy[ j ] );
 		}

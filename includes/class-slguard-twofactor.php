@@ -2,7 +2,7 @@
 /**
  * Two-factor authentication.
  *
- * @package FDWPGuard
+ * @package SiteLoginGuard
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -11,22 +11,22 @@ defined( 'ABSPATH' ) || exit;
  * Two-factor authentication: authenticator app (TOTP), email code, one-time backup codes.
  *
  * Login flow: valid password -> NO auth cookie is issued. A challenge (hashed token, own row in
- * usermeta) is created, its token goes into the httponly cookie `fdwpg_2fa` (`__Secure-fdwpg_2fa`
- * on HTTPS), and the browser is sent to wp-login.php?action=fdwpg_2fa. Only a correct code
+ * usermeta) is created, its token goes into the httponly cookie `slguard_2fa` (`__Secure-slguard_2fa`
+ * on HTTPS), and the browser is sent to wp-login.php?action=slguard_2fa. Only a correct code
  * issues wp_set_auth_cookie(). Every POST to that screen must also carry an HMAC tied to the
  * challenge.
  *
  * Safety net: logins that skip the `authenticate` filter (SSO / social / magic-link plugins that
  * call wp_set_auth_cookie() then fire `wp_login`) are caught on `wp_login`: the fresh session is
- * destroyed and the user is sent to the same code screen. Filter `fdwpg_2fa_required` (bool,
+ * destroyed and the user is sent to the same code screen. Filter `slguard_2fa_required` (bool,
  * WP_User, string context) lets a site exempt a trusted integration.
  *
  * Enrollment is per user and therefore network-wide on multisite.
  */
-class FDWPG_TwoFactor {
+class SLGUARD_TwoFactor {
 
-	const COOKIE        = 'fdwpg_2fa';
-	const ACTION        = 'fdwpg_2fa';
+	const COOKIE        = 'slguard_2fa';
+	const ACTION        = 'slguard_2fa';
 	const TOKEN_TTL     = 600;
 	const MAX_ATTEMPTS  = 5;   // Wrong codes per challenge.
 	const MAX_CHALLENGE = 5;   // Open challenges per user (devices/tabs).
@@ -36,12 +36,12 @@ class FDWPG_TwoFactor {
 	const BACKUP_COUNT  = 10;
 	const PENDING_TTL   = 1800;
 
-	const M_METHOD    = '_fdwpg_tfa_method';
-	const M_SECRET    = '_fdwpg_totp_secret';
-	const M_LAST_STEP = '_fdwpg_totp_last_step';
-	const M_BACKUP    = '_fdwpg_backup_code';  // One row per code (HMAC).
-	const M_FAILS     = '_fdwpg_2fa_fails';
-	const M_CHAL      = '_fdwpg_chal_';        // Prefix; one row per challenge.
+	const M_METHOD    = '_slguard_tfa_method';
+	const M_SECRET    = '_slguard_totp_secret';
+	const M_LAST_STEP = '_slguard_totp_last_step';
+	const M_BACKUP    = '_slguard_backup_code';  // One row per code (HMAC).
+	const M_FAILS     = '_slguard_2fa_fails';
+	const M_CHAL      = '_slguard_chal_';        // Prefix; one row per challenge.
 
 	/**
 	 * Profile error to report.
@@ -83,7 +83,7 @@ class FDWPG_TwoFactor {
 		add_action( 'admin_notices', array( __CLASS__, 'backup_codes_notice' ) );
 		add_action( 'admin_notices', array( __CLASS__, 'enroll_nag' ) );
 
-		if ( ! FDWPG_Options::get( 'tfa_enabled' ) ) {
+		if ( ! SLGUARD_Options::get( 'tfa_enabled' ) ) {
 			return;
 		}
 		add_filter( 'authenticate', array( __CLASS__, 'intercept' ), 100000, 3 );
@@ -104,7 +104,7 @@ class FDWPG_TwoFactor {
 	 * @return string[]
 	 */
 	public static function allowed_methods() {
-		$m = array_values( array_intersect( array( 'totp', 'email' ), (array) FDWPG_Options::get( 'tfa_methods' ) ) );
+		$m = array_values( array_intersect( array( 'totp', 'email' ), (array) SLGUARD_Options::get( 'tfa_methods' ) ) );
 		return $m ? $m : array( 'email' );
 	}
 
@@ -115,9 +115,9 @@ class FDWPG_TwoFactor {
 	 */
 	public static function method_names() {
 		return array(
-			'totp'   => __( 'Authenticator app', 'fdwp-guard' ),
-			'email'  => __( 'Email code', 'fdwp-guard' ),
-			'enroll' => __( 'Required: app set-up at next login', 'fdwp-guard' ),
+			'totp'   => __( 'Authenticator app', 'site-login-guard' ),
+			'email'  => __( 'Email code', 'site-login-guard' ),
+			'enroll' => __( 'Required: app set-up at next login', 'site-login-guard' ),
 		);
 	}
 
@@ -128,7 +128,7 @@ class FDWPG_TwoFactor {
 	 * @return bool
 	 */
 	public static function is_forced( WP_User $user ) {
-		$roles = (array) FDWPG_Options::get( 'tfa_force_roles' );
+		$roles = (array) SLGUARD_Options::get( 'tfa_force_roles' );
 		if ( array_intersect( $roles, (array) $user->roles ) ) {
 			return true;
 		}
@@ -175,7 +175,7 @@ class FDWPG_TwoFactor {
 		 * @param WP_User $user     User.
 		 * @param string  $context  'authenticate' or 'wp_login'.
 		 */
-		return apply_filters( 'fdwpg_2fa_required', true, $user, $context ) ? $method : '';
+		return apply_filters( 'slguard_2fa_required', true, $user, $context ) ? $method : '';
 	}
 
 	/* =========================================================
@@ -200,7 +200,7 @@ class FDWPG_TwoFactor {
 	 * @return string
 	 */
 	private static function form_mac( $user_id, $chal_id ) {
-		return hash_hmac( 'sha256', 'fdwpg-2fa-form|' . (int) $user_id . '|' . $chal_id, wp_salt( 'nonce' ) );
+		return hash_hmac( 'sha256', 'slguard-2fa-form|' . (int) $user_id . '|' . $chal_id, wp_salt( 'nonce' ) );
 	}
 
 	/**
@@ -274,16 +274,16 @@ class FDWPG_TwoFactor {
 	 * @param string  $event enabled|disabled|changed|reset|backup_used|enrolled.
 	 */
 	public static function notify_user( WP_User $user, $event ) {
-		if ( ! FDWPG_Options::get( 'tfa_notify' ) || ! is_email( $user->user_email ) ) {
+		if ( ! SLGUARD_Options::get( 'tfa_notify' ) || ! is_email( $user->user_email ) ) {
 			return;
 		}
 		$texts = array(
-			'enabled'     => __( 'Two-factor authentication was turned on for your account.', 'fdwp-guard' ),
-			'disabled'    => __( 'Two-factor authentication was turned off for your account.', 'fdwp-guard' ),
-			'changed'     => __( 'The two-factor settings of your account were changed (method, authenticator app or backup codes).', 'fdwp-guard' ),
-			'reset'       => __( 'An administrator reset the two-factor authentication of your account. Your authenticator app and backup codes no longer work.', 'fdwp-guard' ),
-			'backup_used' => __( 'A backup code was used to log in to your account.', 'fdwp-guard' ),
-			'enrolled'    => __( 'A new authenticator app was set up for your account during login.', 'fdwp-guard' ),
+			'enabled'     => __( 'Two-factor authentication was turned on for your account.', 'site-login-guard' ),
+			'disabled'    => __( 'Two-factor authentication was turned off for your account.', 'site-login-guard' ),
+			'changed'     => __( 'The two-factor settings of your account were changed (method, authenticator app or backup codes).', 'site-login-guard' ),
+			'reset'       => __( 'An administrator reset the two-factor authentication of your account. Your authenticator app and backup codes no longer work.', 'site-login-guard' ),
+			'backup_used' => __( 'A backup code was used to log in to your account.', 'site-login-guard' ),
+			'enrolled'    => __( 'A new authenticator app was set up for your account during login.', 'site-login-guard' ),
 		);
 		if ( ! isset( $texts[ $event ] ) ) {
 			return;
@@ -292,15 +292,15 @@ class FDWPG_TwoFactor {
 		wp_mail(
 			$user->user_email,
 			/* translators: %s: site name. */
-			sprintf( __( '[%s] Security notice: two-factor authentication', 'fdwp-guard' ), $site ),
+			sprintf( __( '[%s] Security notice: two-factor authentication', 'site-login-guard' ), $site ),
 			sprintf(
 				/* translators: 1: display name, 2: what happened, 3: site URL, 4: date and time, 5: IP address. */
-				__( "Hi %1\$s,\n\n%2\$s\n\nSite: %3\$s\nTime: %4\$s\nIP address: %5\$s\n\nIf this was not you, change your password now and contact the site administrator.", 'fdwp-guard' ),
+				__( "Hi %1\$s,\n\n%2\$s\n\nSite: %3\$s\nTime: %4\$s\nIP address: %5\$s\n\nIf this was not you, change your password now and contact the site administrator.", 'site-login-guard' ),
 				$user->display_name,
 				$texts[ $event ],
 				home_url( '/' ),
 				wp_date( 'Y-m-d H:i T' ),
-				FDWPG_IP::current()
+				SLGUARD_IP::current()
 			)
 		);
 	}
@@ -380,9 +380,9 @@ class FDWPG_TwoFactor {
 			'blog'     => get_current_blog_id(),
 			'email'    => '',
 			'sent'     => 0,
-			'ip'       => FDWPG_IP::current(),
+			'ip'       => SLGUARD_IP::current(),
 			// Forced enrolment: the new secret only lives as long as this challenge.
-			'pending'  => 'enroll' === $method ? FDWPG_TOTP::generate_secret() : '',
+			'pending'  => 'enroll' === $method ? SLGUARD_TOTP::generate_secret() : '',
 		);
 		add_user_meta( $user->ID, self::M_CHAL . substr( $hash, 0, 24 ), $data, true );
 		self::set_cookie( $user->ID . '|' . $token, time() + self::TOKEN_TTL );
@@ -464,20 +464,20 @@ class FDWPG_TwoFactor {
 		$ok   = wp_mail(
 			$user->user_email,
 			/* translators: 1: site name, 2: login code. */
-			sprintf( __( '[%1$s] Your login code: %2$s', 'fdwp-guard' ), $site, $code ),
+			sprintf( __( '[%1$s] Your login code: %2$s', 'site-login-guard' ), $site, $code ),
 			sprintf(
 				/* translators: 1: display name, 2: site URL, 3: login code, 4: IP address. */
-				__( "Hi %1\$s,\n\nYour login verification code for %2\$s is:\n\n%3\$s\n\nThe code expires in 10 minutes. Request IP: %4\$s\nIf this was not you, change your password now.", 'fdwp-guard' ),
+				__( "Hi %1\$s,\n\nYour login verification code for %2\$s is:\n\n%3\$s\n\nThe code expires in 10 minutes. Request IP: %4\$s\nIf this was not you, change your password now.", 'site-login-guard' ),
 				$user->display_name,
 				home_url( '/' ),
 				$code,
-				FDWPG_IP::current()
+				SLGUARD_IP::current()
 			)
 		);
 		if ( ! $ok ) {
 			$data['email'] = '';
 			update_user_meta( $user->ID, $key, $data );
-			FDWPG_BruteForce::log( 'email_fail', $user->user_login, __( 'wp_mail() failed for the 2FA code', 'fdwp-guard' ) );
+			SLGUARD_BruteForce::log( 'email_fail', $user->user_login, __( 'wp_mail() failed for the 2FA code', 'site-login-guard' ) );
 		}
 		return (bool) $ok;
 	}
@@ -527,9 +527,9 @@ class FDWPG_TwoFactor {
 		}
 
 		if ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) {
-			if ( FDWPG_Options::get( 'tfa_xmlrpc_block' ) ) {
-				FDWPG_BruteForce::log( 'blocked', $user->user_login, __( 'XML-RPC password login refused (2FA user)', 'fdwp-guard' ) );
-				return new WP_Error( 'fdwpg_2fa_xmlrpc', __( 'Two-factor authentication is enabled for this account; XML-RPC password login is disabled. Use an application password.', 'fdwp-guard' ) );
+			if ( SLGUARD_Options::get( 'tfa_xmlrpc_block' ) ) {
+				SLGUARD_BruteForce::log( 'blocked', $user->user_login, __( 'XML-RPC password login refused (2FA user)', 'site-login-guard' ) );
+				return new WP_Error( 'slguard_2fa_xmlrpc', __( 'Two-factor authentication is enabled for this account; XML-RPC password login is disabled. Use an application password.', 'site-login-guard' ) );
 			}
 			return $user;
 		}
@@ -549,12 +549,12 @@ class FDWPG_TwoFactor {
 		if ( $is_post && ! headers_sent() ) {
 			self::create_challenge( $user, $method, 'authenticate' );
 		}
-		FDWPG_BruteForce::log( 'challenge', $user->user_login, __( 'Non-interactive login asked for 2FA', 'fdwp-guard' ) );
+		SLGUARD_BruteForce::log( 'challenge', $user->user_login, __( 'Non-interactive login asked for 2FA', 'site-login-guard' ) );
 		return new WP_Error(
-			'fdwpg_2fa_required',
+			'slguard_2fa_required',
 			sprintf(
 				/* translators: %s: URL of the verification code screen. */
-				__( 'This account uses two-factor authentication. <a href="%s">Continue to enter your verification code</a>.', 'fdwp-guard' ),
+				__( 'This account uses two-factor authentication. <a href="%s">Continue to enter your verification code</a>.', 'site-login-guard' ),
 				esc_url( self::step_url() )
 			)
 		);
@@ -589,14 +589,14 @@ class FDWPG_TwoFactor {
 		}
 		wp_clear_auth_cookie();
 		wp_set_current_user( 0 );
-		FDWPG_BruteForce::log( 'challenge', $user->user_login, __( 'Login without password step: 2FA required', 'fdwp-guard' ) );
+		SLGUARD_BruteForce::log( 'challenge', $user->user_login, __( 'Login without password step: 2FA required', 'site-login-guard' ) );
 
 		self::create_challenge( $user, $method, 'wp_login' );
 		$url = self::step_url();
 		if ( wp_doing_ajax() || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
 			wp_send_json_error(
 				array(
-					'message'  => __( 'Two-factor verification required.', 'fdwp-guard' ),
+					'message'  => __( 'Two-factor verification required.', 'site-login-guard' ),
 					'redirect' => $url,
 				),
 				401
@@ -607,7 +607,7 @@ class FDWPG_TwoFactor {
 			wp_safe_redirect( $url );
 			exit;
 		}
-		wp_die( sprintf( '<a href="%s">%s</a>', esc_url( $url ), esc_html__( 'Continue to two-factor verification', 'fdwp-guard' ) ), '', array( 'response' => 401 ) );
+		wp_die( sprintf( '<a href="%s">%s</a>', esc_url( $url ), esc_html__( 'Continue to two-factor verification', 'site-login-guard' ) ), '', array( 'response' => 401 ) );
 	}
 
 	/**
@@ -618,19 +618,19 @@ class FDWPG_TwoFactor {
 	 */
 	public static function expired_notice( $errors ) {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only flag.
-		if ( isset( $_GET['fdwpg2fa'] ) && is_wp_error( $errors ) ) {
+		if ( isset( $_GET['slguard2fa'] ) && is_wp_error( $errors ) ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only flag.
-			$why = sanitize_key( wp_unslash( $_GET['fdwpg2fa'] ) );
+			$why = sanitize_key( wp_unslash( $_GET['slguard2fa'] ) );
 			$msg = 'cooldown' === $why
-				? __( 'Too many wrong verification codes for this account. Please wait a while and log in again.', 'fdwp-guard' )
-				: __( 'Your verification session expired or had too many wrong codes. Please log in again.', 'fdwp-guard' );
-			$errors->add( 'fdwpg_2fa_expired', $msg );
+				? __( 'Too many wrong verification codes for this account. Please wait a while and log in again.', 'site-login-guard' )
+				: __( 'Your verification session expired or had too many wrong codes. Please log in again.', 'site-login-guard' );
+			$errors->add( 'slguard_2fa_expired', $msg );
 		}
 		return $errors;
 	}
 
 	/* =========================================================
-	 * Step 2: wp-login.php?action=fdwpg_2fa
+	 * Step 2: wp-login.php?action=slguard_2fa
 	 * ======================================================= */
 
 	/**
@@ -691,7 +691,7 @@ class FDWPG_TwoFactor {
 	private static function bail( $why = 'expired' ) {
 		self::clear_cookie();
 		nocache_headers();
-		wp_safe_redirect( add_query_arg( 'fdwpg2fa', $why, site_url( 'wp-login.php', 'login' ) ) );
+		wp_safe_redirect( add_query_arg( 'slguard2fa', $why, site_url( 'wp-login.php', 'login' ) ) );
 		exit;
 	}
 
@@ -720,13 +720,13 @@ class FDWPG_TwoFactor {
 			$valid[] = 'backup';
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- choice of input method only; POSTs are checked against the challenge HMAC below.
-		$use = isset( $_REQUEST['fdwpg_use'] ) ? sanitize_key( wp_unslash( $_REQUEST['fdwpg_use'] ) ) : $method;
+		$use = isset( $_REQUEST['slguard_use'] ) ? sanitize_key( wp_unslash( $_REQUEST['slguard_use'] ) ) : $method;
 		if ( ! in_array( $use, $valid, true ) ) {
 			$use = $method;
 		}
 		$chal_id = substr( $key, strlen( self::M_CHAL ) );
 		if ( 'enroll' === $use && empty( $data['pending'] ) ) {
-			$data['pending'] = FDWPG_TOTP::generate_secret();
+			$data['pending'] = SLGUARD_TOTP::generate_secret();
 			update_user_meta( $user->ID, $key, $data );
 		}
 
@@ -735,30 +735,30 @@ class FDWPG_TwoFactor {
 		$notice      = '';
 		$is_post     = isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'];
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- this IS the CSRF check: HMAC bound to the challenge.
-		$mac    = isset( $_POST['fdwpg_mac'] ) ? sanitize_text_field( wp_unslash( $_POST['fdwpg_mac'] ) ) : '';
+		$mac    = isset( $_POST['slguard_mac'] ) ? sanitize_text_field( wp_unslash( $_POST['slguard_mac'] ) ) : '';
 		$mac_ok = '' !== $mac && hash_equals( self::form_mac( $user->ID, $chal_id ), $mac );
 
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- POSTs are only acted on when $mac_ok (HMAC bound to this challenge).
 		if ( $is_post && ! $mac_ok ) {
-			$error = __( 'The form expired. Please try again.', 'fdwp-guard' );
+			$error = __( 'The form expired. Please try again.', 'site-login-guard' );
 		} elseif ( 'email' === $use && empty( $data['sent'] ) && ! $is_post ) {
 			// Switched to email from another method: send the first code now.
 			if ( self::send_email_code( $user, $chal_id ) ) {
-				$notice = __( 'A code has been sent to your email address.', 'fdwp-guard' );
+				$notice = __( 'A code has been sent to your email address.', 'site-login-guard' );
 			} else {
-				$error = __( 'We could not send the email. Use another method or contact the site administrator.', 'fdwp-guard' );
+				$error = __( 'We could not send the email. Use another method or contact the site administrator.', 'site-login-guard' );
 			}
-		} elseif ( $is_post && isset( $_POST['fdwpg_send_email'] ) ) {
+		} elseif ( $is_post && isset( $_POST['slguard_send_email'] ) ) {
 			$use = 'email';
 			if ( time() - (int) $data['sent'] < 60 ) {
-				$error = __( 'Please wait a minute before requesting another code.', 'fdwp-guard' );
+				$error = __( 'Please wait a minute before requesting another code.', 'site-login-guard' );
 			} elseif ( self::send_email_code( $user, $chal_id ) ) {
-				$notice = __( 'A new code has been sent to your email address.', 'fdwp-guard' );
+				$notice = __( 'A new code has been sent to your email address.', 'site-login-guard' );
 			} else {
-				$error = __( 'We could not send the email. Use another method or contact the site administrator.', 'fdwp-guard' );
+				$error = __( 'We could not send the email. Use another method or contact the site administrator.', 'site-login-guard' );
 			}
-		} elseif ( $is_post && isset( $_POST['fdwpg_code'] ) && is_string( $_POST['fdwpg_code'] ) ) {
-			$code = sanitize_text_field( wp_unslash( $_POST['fdwpg_code'] ) );
+		} elseif ( $is_post && isset( $_POST['slguard_code'] ) && is_string( $_POST['slguard_code'] ) ) {
+			$code = sanitize_text_field( wp_unslash( $_POST['slguard_code'] ) );
 			if ( self::check_code( $user, $use, $code, $data ) && self::claim( $user->ID, $key ) ) {
 				self::complete_login( $user, $data );
 			}
@@ -767,8 +767,8 @@ class FDWPG_TwoFactor {
 				update_user_meta( $user->ID, $key, $data );
 			}
 			self::user_fail( $user );
-			FDWPG_BruteForce::record_failure( $user->user_login, '2fa_fail' );
-			if ( $data['attempts'] >= self::MAX_ATTEMPTS || FDWPG_BruteForce::locked_for() ) {
+			SLGUARD_BruteForce::record_failure( $user->user_login, '2fa_fail' );
+			if ( $data['attempts'] >= self::MAX_ATTEMPTS || SLGUARD_BruteForce::locked_for() ) {
 				self::claim( $user->ID, $key );
 				self::bail();
 			}
@@ -776,9 +776,9 @@ class FDWPG_TwoFactor {
 				self::claim( $user->ID, $key );
 				self::bail( 'cooldown' );
 			}
-			$field_error = __( 'Invalid or expired code. Please try again.', 'fdwp-guard' );
+			$field_error = __( 'Invalid or expired code. Please try again.', 'site-login-guard' );
 		} elseif ( 'email' === $use && ! empty( $data['sent'] ) && empty( $data['email'] ) ) {
-			$error = __( 'We could not send the email. Use another method or contact the site administrator.', 'fdwp-guard' );
+			$error = __( 'We could not send the email. Use another method or contact the site administrator.', 'site-login-guard' );
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
@@ -819,7 +819,7 @@ class FDWPG_TwoFactor {
 
 		if ( 'enroll' === $use ) {
 			$secret = (string) ( $data['pending'] ?? '' );
-			$step   = FDWPG_TOTP::verify( $secret, $code, 0 );
+			$step   = SLGUARD_TOTP::verify( $secret, $code, 0 );
 			if ( false === $step ) {
 				return false;
 			}
@@ -829,14 +829,14 @@ class FDWPG_TwoFactor {
 			if ( ! self::backup_count( $user ) ) {
 				self::generate_backup_codes( $user->ID );
 			}
-			FDWPG_BruteForce::log( '2fa_enrolled', $user->user_login, __( 'Authenticator app set up during login', 'fdwp-guard' ) );
+			SLGUARD_BruteForce::log( '2fa_enrolled', $user->user_login, __( 'Authenticator app set up during login', 'site-login-guard' ) );
 			self::notify_user( $user, 'enrolled' );
 			return true;
 		}
 
 		if ( 'totp' === $use ) {
 			$secret = (string) get_user_meta( $user->ID, self::M_SECRET, true );
-			$step   = FDWPG_TOTP::verify( $secret, $code, (int) get_user_meta( $user->ID, self::M_LAST_STEP, true ) );
+			$step   = SLGUARD_TOTP::verify( $secret, $code, (int) get_user_meta( $user->ID, self::M_LAST_STEP, true ) );
 			return false !== $step && self::consume_step( $user->ID, $step );
 		}
 
@@ -855,7 +855,7 @@ class FDWPG_TwoFactor {
 			self::flush_meta_cache( $user->ID );
 			if ( $n ) {
 				/* translators: %d: number of backup codes left. */
-				FDWPG_BruteForce::log( 'backup_code', $user->user_login, sprintf( __( '%d backup code(s) left', 'fdwp-guard' ), self::backup_count( $user ) ) );
+				SLGUARD_BruteForce::log( 'backup_code', $user->user_login, sprintf( __( '%d backup code(s) left', 'site-login-guard' ), self::backup_count( $user ) ) );
 				self::notify_user( $user, 'backup_used' );
 				return true;
 			}
@@ -879,7 +879,7 @@ class FDWPG_TwoFactor {
 
 		if ( ! empty( $data['interim'] ) && function_exists( 'login_header' ) ) {
 			$GLOBALS['interim_login'] = 'success'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- core interim-login flag.
-			login_header( '', '<p class="message">' . esc_html__( 'You have logged in successfully.', 'fdwp-guard' ) . '</p>' );
+			login_header( '', '<p class="message">' . esc_html__( 'You have logged in successfully.', 'site-login-guard' ) . '</p>' );
 			echo '</div>';
 			do_action( 'login_footer' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- core hook.
 			echo '</body></html>';
@@ -916,80 +916,80 @@ class FDWPG_TwoFactor {
 	private static function render_step( WP_User $user, $method, $use, $error, $field_error, $notice, array $data, $chal_id ) {
 		$errors = new WP_Error();
 		if ( $error ) {
-			$errors->add( 'fdwpg_2fa', $error );
+			$errors->add( 'slguard_2fa', $error );
 		}
 		if ( $notice ) {
-			$errors->add( 'fdwpg_2fa_notice', $notice, 'message' );
+			$errors->add( 'slguard_2fa_notice', $notice, 'message' );
 		}
-		wp_enqueue_style( 'fdwpg-login', FDWPG_URL . 'assets/css/fdwpg-login.css', array( 'login' ), FDWPG_VERSION );
+		wp_enqueue_style( 'slguard-login', SLGUARD_URL . 'assets/css/slguard-login.css', array( 'login' ), SLGUARD_VERSION );
 		if ( 'enroll' === $use ) {
-			wp_enqueue_script( 'fdwpg-qrcode', FDWPG_URL . 'assets/js/qrcode.js', array(), FDWPG_VERSION, true );
-			wp_enqueue_script( 'fdwpg-qr', FDWPG_URL . 'assets/js/fdwpg-qr.js', array( 'fdwpg-qrcode' ), FDWPG_VERSION, true );
+			wp_enqueue_script( 'slguard-qrcode', SLGUARD_URL . 'assets/js/qrcode.js', array(), SLGUARD_VERSION, true );
+			wp_enqueue_script( 'slguard-qr', SLGUARD_URL . 'assets/js/slguard-qr.js', array( 'slguard-qrcode' ), SLGUARD_VERSION, true );
 		}
-		login_header( __( 'Two-factor authentication', 'fdwp-guard' ), '', $errors );
+		login_header( __( 'Two-factor authentication', 'site-login-guard' ), '', $errors );
 
 		$labels = array(
-			'totp'   => __( 'Enter the 6-digit code from your authenticator app.', 'fdwp-guard' ),
+			'totp'   => __( 'Enter the 6-digit code from your authenticator app.', 'site-login-guard' ),
 			/* translators: %s: masked email address. */
-			'email'  => sprintf( __( 'Enter the 6-digit code we emailed to %s.', 'fdwp-guard' ), self::mask_email( $user->user_email ) ),
-			'backup' => __( 'Enter one of your backup codes. Each code works once.', 'fdwp-guard' ),
-			'enroll' => __( 'Your account requires two-factor authentication. Scan this QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, Authy…), then enter the 6-digit code it shows.', 'fdwp-guard' ),
+			'email'  => sprintf( __( 'Enter the 6-digit code we emailed to %s.', 'site-login-guard' ), self::mask_email( $user->user_email ) ),
+			'backup' => __( 'Enter one of your backup codes. Each code works once.', 'site-login-guard' ),
+			'enroll' => __( 'Your account requires two-factor authentication. Scan this QR code with an authenticator app (Google Authenticator, Microsoft Authenticator, Authy…), then enter the 6-digit code it shows.', 'site-login-guard' ),
 		);
-		$args   = array( 'fdwpg_use' => $use );
+		$args   = array( 'slguard_use' => $use );
 		if ( ! empty( $data['interim'] ) ) {
 			$args['interim-login'] = 1;
 		}
 		$action    = self::step_url( $args );
 		$mac       = self::form_mac( $user->ID, $chal_id );
-		$described = 'fdwpg-2fa-help' . ( $field_error ? ' fdwpg-2fa-error' : '' );
+		$described = 'slguard-2fa-help' . ( $field_error ? ' slguard-2fa-error' : '' );
 		?>
-		<form name="fdwpg_2fa" id="loginform" action="<?php echo esc_url( $action ); ?>" method="post">
-			<input type="hidden" name="fdwpg_mac" value="<?php echo esc_attr( $mac ); ?>" />
-			<p class="message fdwpg-2fa-help" id="fdwpg-2fa-help"><?php echo esc_html( $labels[ $use ] ); ?></p>
+		<form name="slguard_2fa" id="loginform" action="<?php echo esc_url( $action ); ?>" method="post">
+			<input type="hidden" name="slguard_mac" value="<?php echo esc_attr( $mac ); ?>" />
+			<p class="message slguard-2fa-help" id="slguard-2fa-help"><?php echo esc_html( $labels[ $use ] ); ?></p>
 			<?php
 			if ( 'enroll' === $use ) :
 				$pending = (string) $data['pending'];
-				$uri     = FDWPG_TOTP::uri( $pending, $user->user_login, wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) );
+				$uri     = SLGUARD_TOTP::uri( $pending, $user->user_login, wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) );
 				?>
-				<div id="fdwpg-qr" class="fdwpg-qr" role="img" aria-label="<?php esc_attr_e( 'QR code for setting up your authenticator app. If you cannot scan it, type the manual key shown below.', 'fdwp-guard' ); ?>" data-uri="<?php echo esc_attr( $uri ); ?>" data-size="4"></div>
-				<p class="fdwpg-manual-key"><?php esc_html_e( 'Manual key:', 'fdwp-guard' ); ?> <code><?php echo esc_html( trim( chunk_split( $pending, 4, ' ' ) ) ); ?></code></p>
+				<div id="slguard-qr" class="slguard-qr" role="img" aria-label="<?php esc_attr_e( 'QR code for setting up your authenticator app. If you cannot scan it, type the manual key shown below.', 'site-login-guard' ); ?>" data-uri="<?php echo esc_attr( $uri ); ?>" data-size="4"></div>
+				<p class="slguard-manual-key"><?php esc_html_e( 'Manual key:', 'site-login-guard' ); ?> <code><?php echo esc_html( trim( chunk_split( $pending, 4, ' ' ) ) ); ?></code></p>
 			<?php endif; ?>
 			<p>
 				<?php if ( 'backup' === $use ) : ?>
-					<label for="fdwpg_code"><?php esc_html_e( 'Backup code', 'fdwp-guard' ); ?></label>
-					<input type="text" name="fdwpg_code" id="fdwpg_code" class="input" value="" size="20" inputmode="text" maxlength="11" pattern="[A-Za-z0-9]{5}-?[A-Za-z0-9]{5}" autocapitalize="none" spellcheck="false" autocorrect="off" enterkeyhint="done" aria-describedby="<?php echo esc_attr( $described ); ?>"<?php echo $field_error ? ' aria-invalid="true"' : ''; ?> autofocus required />
+					<label for="slguard_code"><?php esc_html_e( 'Backup code', 'site-login-guard' ); ?></label>
+					<input type="text" name="slguard_code" id="slguard_code" class="input" value="" size="20" inputmode="text" maxlength="11" pattern="[A-Za-z0-9]{5}-?[A-Za-z0-9]{5}" autocapitalize="none" spellcheck="false" autocorrect="off" enterkeyhint="done" aria-describedby="<?php echo esc_attr( $described ); ?>"<?php echo $field_error ? ' aria-invalid="true"' : ''; ?> autofocus required />
 				<?php else : ?>
-					<label for="fdwpg_code"><?php esc_html_e( 'Verification code', 'fdwp-guard' ); ?></label>
-					<input type="text" name="fdwpg_code" id="fdwpg_code" class="input" value="" size="20" autocomplete="one-time-code" inputmode="numeric" pattern="\d{6}" maxlength="6" autocapitalize="none" spellcheck="false" autocorrect="off" enterkeyhint="done" aria-describedby="<?php echo esc_attr( $described ); ?>"<?php echo $field_error ? ' aria-invalid="true"' : ''; ?> autofocus required />
+					<label for="slguard_code"><?php esc_html_e( 'Verification code', 'site-login-guard' ); ?></label>
+					<input type="text" name="slguard_code" id="slguard_code" class="input" value="" size="20" autocomplete="one-time-code" inputmode="numeric" pattern="\d{6}" maxlength="6" autocapitalize="none" spellcheck="false" autocorrect="off" enterkeyhint="done" aria-describedby="<?php echo esc_attr( $described ); ?>"<?php echo $field_error ? ' aria-invalid="true"' : ''; ?> autofocus required />
 				<?php endif; ?>
 				<?php if ( $field_error ) : ?>
-					<span id="fdwpg-2fa-error" class="fdwpg-field-error" role="alert"><?php echo esc_html( $field_error ); ?></span>
+					<span id="slguard-2fa-error" class="slguard-field-error" role="alert"><?php echo esc_html( $field_error ); ?></span>
 				<?php endif; ?>
 			</p>
 			<p class="submit">
-				<input type="submit" class="button button-primary button-large" value="<?php esc_attr_e( 'Verify', 'fdwp-guard' ); ?>" />
+				<input type="submit" class="button button-primary button-large" value="<?php esc_attr_e( 'Verify', 'site-login-guard' ); ?>" />
 			</p>
 		</form>
 		<?php if ( 'email' === $use ) : ?>
-			<form method="post" action="<?php echo esc_url( $action ); ?>" class="fdwpg-resend">
-				<input type="hidden" name="fdwpg_mac" value="<?php echo esc_attr( $mac ); ?>" />
-				<button type="submit" name="fdwpg_send_email" value="1" class="button-link"><?php esc_html_e( 'Resend code', 'fdwp-guard' ); ?></button>
+			<form method="post" action="<?php echo esc_url( $action ); ?>" class="slguard-resend">
+				<input type="hidden" name="slguard_mac" value="<?php echo esc_attr( $mac ); ?>" />
+				<button type="submit" name="slguard_send_email" value="1" class="button-link"><?php esc_html_e( 'Resend code', 'site-login-guard' ); ?></button>
 			</form>
 		<?php endif; ?>
-		<p id="nav" class="fdwpg-nav">
+		<p id="nav" class="slguard-nav">
 			<?php if ( in_array( $method, array( 'totp', 'enroll' ), true ) && $method !== $use ) : ?>
-				<a href="<?php echo esc_url( self::step_url( array_merge( $args, array( 'fdwpg_use' => $method ) ) ) ); ?>"><?php echo esc_html( 'enroll' === $method ? __( 'Set up authenticator app', 'fdwp-guard' ) : __( 'Use authenticator app', 'fdwp-guard' ) ); ?></a><br>
+				<a href="<?php echo esc_url( self::step_url( array_merge( $args, array( 'slguard_use' => $method ) ) ) ); ?>"><?php echo esc_html( 'enroll' === $method ? __( 'Set up authenticator app', 'site-login-guard' ) : __( 'Use authenticator app', 'site-login-guard' ) ); ?></a><br>
 			<?php endif; ?>
 			<?php if ( 'email' !== $use && 'enroll' !== $method && in_array( 'email', self::allowed_methods(), true ) ) : ?>
-				<a href="<?php echo esc_url( self::step_url( array_merge( $args, array( 'fdwpg_use' => 'email' ) ) ) ); ?>"><?php esc_html_e( 'Email me a code instead', 'fdwp-guard' ); ?></a><br>
+				<a href="<?php echo esc_url( self::step_url( array_merge( $args, array( 'slguard_use' => 'email' ) ) ) ); ?>"><?php esc_html_e( 'Email me a code instead', 'site-login-guard' ); ?></a><br>
 			<?php endif; ?>
 			<?php if ( 'backup' !== $use && self::backup_count( $user ) ) : ?>
-				<a href="<?php echo esc_url( self::step_url( array_merge( $args, array( 'fdwpg_use' => 'backup' ) ) ) ); ?>"><?php esc_html_e( 'Use a backup code', 'fdwp-guard' ); ?></a><br>
+				<a href="<?php echo esc_url( self::step_url( array_merge( $args, array( 'slguard_use' => 'backup' ) ) ) ); ?>"><?php esc_html_e( 'Use a backup code', 'site-login-guard' ); ?></a><br>
 			<?php endif; ?>
-			<a href="<?php echo esc_url( site_url( 'wp-login.php', 'login' ) ); ?>"><?php esc_html_e( '&larr; Back to login', 'fdwp-guard' ); ?></a>
+			<a href="<?php echo esc_url( site_url( 'wp-login.php', 'login' ) ); ?>"><?php esc_html_e( '&larr; Back to login', 'site-login-guard' ); ?></a>
 		</p>
 		<?php
-		login_footer( 'fdwpg_code' );
+		login_footer( 'slguard_code' );
 	}
 
 	/**
@@ -1027,7 +1027,7 @@ class FDWPG_TwoFactor {
 			$plain[] = substr( $c, 0, 5 ) . '-' . substr( $c, 5 );
 			add_user_meta( $user_id, self::M_BACKUP, self::h( $c ) );
 		}
-		set_transient( 'fdwpg_backup_show_' . $user_id, $plain, 30 * MINUTE_IN_SECONDS );
+		set_transient( 'slguard_backup_show_' . $user_id, $plain, 30 * MINUTE_IN_SECONDS );
 		return $plain;
 	}
 
@@ -1041,7 +1041,7 @@ class FDWPG_TwoFactor {
 		foreach ( array( self::M_METHOD, self::M_SECRET, self::M_LAST_STEP, self::M_BACKUP, self::M_FAILS ) as $k ) {
 			delete_user_meta( $user_id, $k );
 		}
-		delete_transient( 'fdwpg_pending_' . $user_id );
+		delete_transient( 'slguard_pending_' . $user_id );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- prefix delete over usermeta; cache flushed below.
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE user_id = %d AND meta_key LIKE %s", $user_id, $wpdb->esc_like( self::M_CHAL ) . '%' ) );
 		self::flush_meta_cache( $user_id );
@@ -1058,9 +1058,9 @@ class FDWPG_TwoFactor {
 	 */
 	public static function profile_assets( $hook ) {
 		if ( in_array( $hook, array( 'profile.php', 'user-edit.php' ), true ) ) {
-			wp_enqueue_style( 'fdwpg-admin', FDWPG_URL . 'assets/css/fdwpg-admin.css', array(), FDWPG_VERSION );
-			wp_enqueue_script( 'fdwpg-qrcode', FDWPG_URL . 'assets/js/qrcode.js', array(), FDWPG_VERSION, true );
-			wp_enqueue_script( 'fdwpg-qr', FDWPG_URL . 'assets/js/fdwpg-qr.js', array( 'fdwpg-qrcode' ), FDWPG_VERSION, true );
+			wp_enqueue_style( 'slguard-admin', SLGUARD_URL . 'assets/css/slguard-admin.css', array(), SLGUARD_VERSION );
+			wp_enqueue_script( 'slguard-qrcode', SLGUARD_URL . 'assets/js/qrcode.js', array(), SLGUARD_VERSION, true );
+			wp_enqueue_script( 'slguard-qr', SLGUARD_URL . 'assets/js/slguard-qr.js', array( 'slguard-qrcode' ), SLGUARD_VERSION, true );
 		}
 	}
 
@@ -1081,10 +1081,10 @@ class FDWPG_TwoFactor {
 	 * @return string
 	 */
 	private static function profile_pending( $user_id ) {
-		$pending = get_transient( 'fdwpg_pending_' . $user_id );
+		$pending = get_transient( 'slguard_pending_' . $user_id );
 		if ( ! is_string( $pending ) || '' === $pending ) {
-			$pending = FDWPG_TOTP::generate_secret();
-			set_transient( 'fdwpg_pending_' . $user_id, $pending, self::PENDING_TTL );
+			$pending = SLGUARD_TOTP::generate_secret();
+			set_transient( 'slguard_pending_' . $user_id, $pending, self::PENDING_TTL );
 		}
 		return $pending;
 	}
@@ -1108,37 +1108,37 @@ class FDWPG_TwoFactor {
 		if ( ! $own && ! self::can_reset_others() ) {
 			return;
 		}
-		wp_nonce_field( 'fdwpg_tfa_profile_' . $user->ID, '_fdwpg_tfa_nonce' );
+		wp_nonce_field( 'slguard_tfa_profile_' . $user->ID, '_slguard_tfa_nonce' );
 		?>
-		<h2 id="fdwpg-2fa"><?php esc_html_e( 'Two-Factor Authentication (FDWP Guard)', 'fdwp-guard' ); ?></h2>
-		<?php if ( ! FDWPG_Options::get( 'tfa_enabled' ) ) : ?>
-			<p class="description"><?php esc_html_e( 'Two-factor login is currently switched off by the site administrator. Settings saved here apply once it is enabled.', 'fdwp-guard' ); ?></p>
+		<h2 id="slguard-2fa"><?php esc_html_e( 'Two-Factor Authentication (Site Login Guard)', 'site-login-guard' ); ?></h2>
+		<?php if ( ! SLGUARD_Options::get( 'tfa_enabled' ) ) : ?>
+			<p class="description"><?php esc_html_e( 'Two-factor login is currently switched off by the site administrator. Settings saved here apply once it is enabled.', 'site-login-guard' ); ?></p>
 		<?php endif; ?>
 		<table class="form-table" role="presentation">
 			<tr>
-				<th><?php esc_html_e( 'Status', 'fdwp-guard' ); ?></th>
+				<th><?php esc_html_e( 'Status', 'site-login-guard' ); ?></th>
 				<td>
 					<?php
 					if ( $eff ) {
 						/* translators: %s: 2FA method name. */
-						echo '<strong class="fdwpg-on">' . esc_html( sprintf( __( 'On: %s', 'fdwp-guard' ), $names[ $eff ] ) ) . '</strong>';
+						echo '<strong class="slguard-on">' . esc_html( sprintf( __( 'On: %s', 'site-login-guard' ), $names[ $eff ] ) ) . '</strong>';
 					} else {
-						echo '<strong class="fdwpg-off">' . esc_html__( 'Off', 'fdwp-guard' ) . '</strong>';
+						echo '<strong class="slguard-off">' . esc_html__( 'Off', 'site-login-guard' ) . '</strong>';
 					}
 					if ( $forced ) {
-						echo ' <span class="description">' . esc_html__( '(required for this role)', 'fdwp-guard' ) . '</span>';
+						echo ' <span class="description">' . esc_html__( '(required for this role)', 'site-login-guard' ) . '</span>';
 					}
 					/* translators: %d: number of backup codes left. */
-					echo '<br><span class="description">' . esc_html( sprintf( __( 'Backup codes left: %d', 'fdwp-guard' ), self::backup_count( $user ) ) ) . '</span>';
+					echo '<br><span class="description">' . esc_html( sprintf( __( 'Backup codes left: %d', 'site-login-guard' ), self::backup_count( $user ) ) ) . '</span>';
 					?>
 				</td>
 			</tr>
 			<?php if ( $own ) : ?>
 			<tr>
-				<th><label for="fdwpg_tfa_method"><?php esc_html_e( 'Method', 'fdwp-guard' ); ?></label></th>
+				<th><label for="slguard_tfa_method"><?php esc_html_e( 'Method', 'site-login-guard' ); ?></label></th>
 				<td>
-					<select name="fdwpg_tfa_method" id="fdwpg_tfa_method">
-						<option value=""><?php echo esc_html( $forced ? __( 'Default (set by administrator)', 'fdwp-guard' ) : __( 'Off', 'fdwp-guard' ) ); ?></option>
+					<select name="slguard_tfa_method" id="slguard_tfa_method">
+						<option value=""><?php echo esc_html( $forced ? __( 'Default (set by administrator)', 'site-login-guard' ) : __( 'Off', 'site-login-guard' ) ); ?></option>
 						<?php foreach ( $allowed as $m ) : ?>
 							<option value="<?php echo esc_attr( $m ); ?>" <?php selected( $method, $m ); ?>><?php echo esc_html( $names[ $m ] ); ?></option>
 						<?php endforeach; ?>
@@ -1148,45 +1148,45 @@ class FDWPG_TwoFactor {
 				<?php
 				if ( in_array( 'totp', $allowed, true ) ) :
 					$pending = self::profile_pending( $user->ID );
-					$uri     = FDWPG_TOTP::uri( $pending, $user->user_login, wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) );
+					$uri     = SLGUARD_TOTP::uri( $pending, $user->user_login, wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) );
 					$hidden  = 'totp' === $method && $has_tot;
 					?>
-			<tr id="fdwpg-totp-setup"<?php echo $hidden ? ' hidden' : ''; ?>>
-				<th><?php echo $has_tot ? esc_html__( 'Replace authenticator', 'fdwp-guard' ) : esc_html__( 'Set up authenticator', 'fdwp-guard' ); ?></th>
+			<tr id="slguard-totp-setup"<?php echo $hidden ? ' hidden' : ''; ?>>
+				<th><?php echo $has_tot ? esc_html__( 'Replace authenticator', 'site-login-guard' ) : esc_html__( 'Set up authenticator', 'site-login-guard' ); ?></th>
 				<td>
-					<p><?php esc_html_e( 'Scan with Google Authenticator, Microsoft Authenticator, Authy, 1Password, etc., then type the 6-digit code it shows and save.', 'fdwp-guard' ); ?></p>
-					<div id="fdwpg-qr" class="fdwpg-qr fdwpg-qr-profile" role="img" aria-label="<?php esc_attr_e( 'QR code for setting up your authenticator app. If you cannot scan it, type the manual key shown below.', 'fdwp-guard' ); ?>" data-uri="<?php echo esc_attr( $uri ); ?>" data-size="5"></div>
-					<p><?php esc_html_e( 'Manual key:', 'fdwp-guard' ); ?> <code><?php echo esc_html( trim( chunk_split( $pending, 4, ' ' ) ) ); ?></code></p>
+					<p><?php esc_html_e( 'Scan with Google Authenticator, Microsoft Authenticator, Authy, 1Password, etc., then type the 6-digit code it shows and save.', 'site-login-guard' ); ?></p>
+					<div id="slguard-qr" class="slguard-qr slguard-qr-profile" role="img" aria-label="<?php esc_attr_e( 'QR code for setting up your authenticator app. If you cannot scan it, type the manual key shown below.', 'site-login-guard' ); ?>" data-uri="<?php echo esc_attr( $uri ); ?>" data-size="5"></div>
+					<p><?php esc_html_e( 'Manual key:', 'site-login-guard' ); ?> <code><?php echo esc_html( trim( chunk_split( $pending, 4, ' ' ) ) ); ?></code></p>
 					<p>
-						<label for="fdwpg_totp_code"><?php esc_html_e( 'Code from the app', 'fdwp-guard' ); ?></label><br>
-						<input type="text" name="fdwpg_totp_code" id="fdwpg_totp_code" class="regular-text fdwpg-code-input" autocomplete="one-time-code" inputmode="numeric" pattern="\d{6}" maxlength="6" autocapitalize="none" spellcheck="false" autocorrect="off" aria-describedby="fdwpg-totp-code-desc" />
-						<span class="description" id="fdwpg-totp-code-desc"><?php esc_html_e( 'Required when switching to Authenticator app.', 'fdwp-guard' ); ?></span>
+						<label for="slguard_totp_code"><?php esc_html_e( 'Code from the app', 'site-login-guard' ); ?></label><br>
+						<input type="text" name="slguard_totp_code" id="slguard_totp_code" class="regular-text slguard-code-input" autocomplete="one-time-code" inputmode="numeric" pattern="\d{6}" maxlength="6" autocapitalize="none" spellcheck="false" autocorrect="off" aria-describedby="slguard-totp-code-desc" />
+						<span class="description" id="slguard-totp-code-desc"><?php esc_html_e( 'Required when switching to Authenticator app.', 'site-login-guard' ); ?></span>
 					</p>
 				</td>
 			</tr>
 					<?php if ( $hidden ) : ?>
-			<tr><th></th><td><button type="button" class="button" data-fdwpg-reveal="fdwpg-totp-setup"><?php esc_html_e( 'Move to a new phone', 'fdwp-guard' ); ?></button></td></tr>
+			<tr><th></th><td><button type="button" class="button" data-slguard-reveal="slguard-totp-setup"><?php esc_html_e( 'Move to a new phone', 'site-login-guard' ); ?></button></td></tr>
 					<?php endif; ?>
 				<?php endif; ?>
 			<tr>
-				<th><?php esc_html_e( 'Backup codes', 'fdwp-guard' ); ?></th>
-				<td><label><input type="checkbox" name="fdwpg_regen_backup" value="1" /> <?php esc_html_e( 'Generate new backup codes (old codes stop working). They are shown once after saving.', 'fdwp-guard' ); ?></label></td>
+				<th><?php esc_html_e( 'Backup codes', 'site-login-guard' ); ?></th>
+				<td><label><input type="checkbox" name="slguard_regen_backup" value="1" /> <?php esc_html_e( 'Generate new backup codes (old codes stop working). They are shown once after saving.', 'site-login-guard' ); ?></label></td>
 			</tr>
 				<?php if ( '' !== $method ) : ?>
 			<tr>
-				<th><label for="fdwpg_reauth"><?php esc_html_e( 'Confirm it is you', 'fdwp-guard' ); ?></label></th>
+				<th><label for="slguard_reauth"><?php esc_html_e( 'Confirm it is you', 'site-login-guard' ); ?></label></th>
 				<td>
-					<input type="password" name="fdwpg_reauth" id="fdwpg_reauth" class="regular-text" autocomplete="current-password" aria-describedby="fdwpg-reauth-desc" />
-					<p class="description" id="fdwpg-reauth-desc"><?php esc_html_e( 'Required to turn off or change two-factor authentication, replace the authenticator or make new backup codes: enter your current password, or a current code from your authenticator app.', 'fdwp-guard' ); ?></p>
+					<input type="password" name="slguard_reauth" id="slguard_reauth" class="regular-text" autocomplete="current-password" aria-describedby="slguard-reauth-desc" />
+					<p class="description" id="slguard-reauth-desc"><?php esc_html_e( 'Required to turn off or change two-factor authentication, replace the authenticator or make new backup codes: enter your current password, or a current code from your authenticator app.', 'site-login-guard' ); ?></p>
 				</td>
 			</tr>
 				<?php endif; ?>
 			<?php else : ?>
 			<tr>
-				<th><?php esc_html_e( 'Reset', 'fdwp-guard' ); ?></th>
-				<td><label><input type="checkbox" name="fdwpg_tfa_reset" value="1" /> <?php esc_html_e( 'Turn off this user\'s 2FA and delete their authenticator key and backup codes (use if they lost their phone). The user gets an email about it.', 'fdwp-guard' ); ?></label>
+				<th><?php esc_html_e( 'Reset', 'site-login-guard' ); ?></th>
+				<td><label><input type="checkbox" name="slguard_tfa_reset" value="1" /> <?php esc_html_e( 'Turn off this user\'s 2FA and delete their authenticator key and backup codes (use if they lost their phone). The user gets an email about it.', 'site-login-guard' ); ?></label>
 				<?php if ( is_multisite() ) : ?>
-					<p class="description"><?php esc_html_e( '2FA set-up is per user, so this applies on every site in the network.', 'fdwp-guard' ); ?></p>
+					<p class="description"><?php esc_html_e( '2FA set-up is per user, so this applies on every site in the network.', 'site-login-guard' ); ?></p>
 				<?php endif; ?>
 				</td>
 			</tr>
@@ -1204,7 +1204,7 @@ class FDWPG_TwoFactor {
 	private static function reauth_ok( WP_User $user ) {
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- caller already verified the profile nonce.
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- password is compared by hash and must not be altered.
-		$given = isset( $_POST['fdwpg_reauth'] ) && is_string( $_POST['fdwpg_reauth'] ) ? wp_unslash( $_POST['fdwpg_reauth'] ) : '';
+		$given = isset( $_POST['slguard_reauth'] ) && is_string( $_POST['slguard_reauth'] ) ? wp_unslash( $_POST['slguard_reauth'] ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		if ( '' === $given ) {
 			return false;
@@ -1214,7 +1214,7 @@ class FDWPG_TwoFactor {
 		}
 		$secret = (string) get_user_meta( $user->ID, self::M_SECRET, true );
 		if ( '' !== $secret && preg_match( '/^\s*\d{3}\s?\d{3}\s*$/', $given ) ) {
-			$step = FDWPG_TOTP::verify( $secret, $given, (int) get_user_meta( $user->ID, self::M_LAST_STEP, true ) );
+			$step = SLGUARD_TOTP::verify( $secret, $given, (int) get_user_meta( $user->ID, self::M_LAST_STEP, true ) );
 			return false !== $step && self::consume_step( $user->ID, $step );
 		}
 		return false;
@@ -1227,7 +1227,7 @@ class FDWPG_TwoFactor {
 	 */
 	public static function profile_save( $user_id ) {
 		$user_id = (int) $user_id;
-		if ( ! isset( $_POST['_fdwpg_tfa_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_fdwpg_tfa_nonce'] ) ), 'fdwpg_tfa_profile_' . $user_id ) ) {
+		if ( ! isset( $_POST['_slguard_tfa_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_slguard_tfa_nonce'] ) ), 'slguard_tfa_profile_' . $user_id ) ) {
 			return;
 		}
 		if ( ! current_user_can( 'edit_user', $user_id ) ) {
@@ -1239,46 +1239,46 @@ class FDWPG_TwoFactor {
 		}
 
 		if ( get_current_user_id() !== $user_id ) {
-			if ( ! empty( $_POST['fdwpg_tfa_reset'] ) && self::can_reset_others() ) {
+			if ( ! empty( $_POST['slguard_tfa_reset'] ) && self::can_reset_others() ) {
 				self::reset_user( $user_id );
 				/* translators: %s: login of the administrator who reset 2FA. */
-				FDWPG_BruteForce::log( '2fa_reset', $user->user_login, sprintf( __( 'Reset by %s', 'fdwp-guard' ), wp_get_current_user()->user_login ) );
+				SLGUARD_BruteForce::log( '2fa_reset', $user->user_login, sprintf( __( 'Reset by %s', 'site-login-guard' ), wp_get_current_user()->user_login ) );
 				self::notify_user( $user, 'reset' );
 			}
 			return;
 		}
 
 		$current = (string) get_user_meta( $user_id, self::M_METHOD, true );
-		$new     = isset( $_POST['fdwpg_tfa_method'] ) ? sanitize_key( wp_unslash( $_POST['fdwpg_tfa_method'] ) ) : '';
+		$new     = isset( $_POST['slguard_tfa_method'] ) ? sanitize_key( wp_unslash( $_POST['slguard_tfa_method'] ) ) : '';
 		if ( '' !== $new && ! in_array( $new, self::allowed_methods(), true ) ) {
 			$new = '';
 		}
-		$code    = isset( $_POST['fdwpg_totp_code'] ) ? sanitize_text_field( wp_unslash( $_POST['fdwpg_totp_code'] ) ) : '';
-		$pending = get_transient( 'fdwpg_pending_' . $user_id );
+		$code    = isset( $_POST['slguard_totp_code'] ) ? sanitize_text_field( wp_unslash( $_POST['slguard_totp_code'] ) ) : '';
+		$pending = get_transient( 'slguard_pending_' . $user_id );
 		$pending = is_string( $pending ) ? $pending : '';
-		$regen   = ! empty( $_POST['fdwpg_regen_backup'] );
+		$regen   = ! empty( $_POST['slguard_regen_backup'] );
 		$replace = '' !== trim( $code ) && '' !== $pending;
 
 		if ( '' !== $current && ( $new !== $current || $replace || $regen ) && ! self::reauth_ok( $user ) ) {
 			self::user_fail( $user );
-			self::$profile_error = __( 'Enter your current password (or a current authenticator code) to change two-factor settings. Nothing was changed.', 'fdwp-guard' );
+			self::$profile_error = __( 'Enter your current password (or a current authenticator code) to change two-factor settings. Nothing was changed.', 'site-login-guard' );
 			return;
 		}
 
 		if ( $replace ) {
-			$step = FDWPG_TOTP::verify( $pending, $code );
+			$step = SLGUARD_TOTP::verify( $pending, $code );
 			if ( false === $step ) {
-				self::$profile_error = __( 'The authenticator code is wrong; 2FA settings were not changed. Check your phone\'s clock and try again.', 'fdwp-guard' );
+				self::$profile_error = __( 'The authenticator code is wrong; 2FA settings were not changed. Check your phone\'s clock and try again.', 'site-login-guard' );
 				return;
 			}
 			update_user_meta( $user_id, self::M_SECRET, $pending );
 			update_user_meta( $user_id, self::M_LAST_STEP, (string) $step );
-			delete_transient( 'fdwpg_pending_' . $user_id );
+			delete_transient( 'slguard_pending_' . $user_id );
 			if ( 'email' !== $new ) {
 				$new = 'totp';
 			}
 		} elseif ( 'totp' === $new && ! get_user_meta( $user_id, self::M_SECRET, true ) ) {
-			self::$profile_error = __( 'Enter the 6-digit code from your authenticator app to switch on app-based 2FA.', 'fdwp-guard' );
+			self::$profile_error = __( 'Enter the 6-digit code from your authenticator app to switch on app-based 2FA.', 'site-login-guard' );
 			return;
 		}
 
@@ -1310,20 +1310,20 @@ class FDWPG_TwoFactor {
 	 */
 	public static function profile_errors( $errors, $update, $user ) {
 		if ( self::$profile_error && is_wp_error( $errors ) ) {
-			$errors->add( 'fdwpg_tfa', self::$profile_error );
+			$errors->add( 'slguard_tfa', self::$profile_error );
 		}
 	}
 
 	/** Show fresh backup codes once. */
 	public static function backup_codes_notice() {
 		$uid   = get_current_user_id();
-		$codes = $uid ? get_transient( 'fdwpg_backup_show_' . $uid ) : false;
+		$codes = $uid ? get_transient( 'slguard_backup_show_' . $uid ) : false;
 		if ( ! $codes || ! is_array( $codes ) ) {
 			return;
 		}
-		delete_transient( 'fdwpg_backup_show_' . $uid );
-		echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'FDWP Guard backup codes: save these now, they will not be shown again.', 'fdwp-guard' ) . '</strong></p>';
-		echo '<ul class="fdwpg-backup-codes">';
+		delete_transient( 'slguard_backup_show_' . $uid );
+		echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Site Login Guard backup codes: save these now, they will not be shown again.', 'site-login-guard' ) . '</strong></p>';
+		echo '<ul class="slguard-backup-codes">';
 		foreach ( $codes as $c ) {
 			echo '<li><code>' . esc_html( $c ) . '</code></li>';
 		}
@@ -1332,7 +1332,7 @@ class FDWPG_TwoFactor {
 
 	/** Remind forced users who still rely on the email fallback to set up an app. */
 	public static function enroll_nag() {
-		if ( ! FDWPG_Options::get( 'tfa_enabled' ) || ! is_user_logged_in() ) {
+		if ( ! SLGUARD_Options::get( 'tfa_enabled' ) || ! is_user_logged_in() ) {
 			return;
 		}
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
@@ -1344,8 +1344,8 @@ class FDWPG_TwoFactor {
 			echo '<div class="notice notice-info"><p>' . wp_kses(
 				sprintf(
 					/* translators: %s: URL of the profile screen. */
-					__( 'Two-factor login is required for your account. You are currently using email codes: <a href="%s">set up an authenticator app</a> for faster, more reliable logins.', 'fdwp-guard' ),
-					esc_url( admin_url( 'profile.php#fdwpg-2fa' ) )
+					__( 'Two-factor login is required for your account. You are currently using email codes: <a href="%s">set up an authenticator app</a> for faster, more reliable logins.', 'site-login-guard' ),
+					esc_url( admin_url( 'profile.php#slguard-2fa' ) )
 				),
 				array( 'a' => array( 'href' => array() ) )
 			) . '</p></div>';

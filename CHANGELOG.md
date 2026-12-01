@@ -1,17 +1,18 @@
 # Changelog
 
 ## 2.0.0
-Renamed to **FDWP Guard** and prepared for WordPress.org.
+Renamed to **Site Login Guard** and prepared for WordPress.org.
 
 **Rename and migration**
-- New name, slug and text domain `fdwp-guard`, main file `fdwp-guard.php`, prefixes `FDWPG_` (classes/constants) and `fdwpg_` / `_fdwpg_` (options, tables, transients, user meta, hooks, form fields, cookie, JS globals).
-- One-time, idempotent, multisite-aware migration on activation and on the DB-version check: `siteguard_options` → `fdwpg_options`, `siteguard_github_token` → `fdwpg_github_token`, `{prefix}siteguard_log/ips` → `{prefix}fdwpg_log/ips`, user meta `_sg_*` → `_fdwpg_*` (TOTP secret, method, last step, backup codes, fail counters). 2FA enrolments and backup codes keep working.
-- Activating FDWP Guard deactivates SiteGuard Security and shows a one-time notice. Legacy data stays until uninstall; `uninstall.php` removes new and legacy names.
-- `SITEGUARD_DISABLE` still works next to the new `FDWPG_DISABLE`. Filters renamed: `siteguard_2fa_required` → `fdwpg_2fa_required`, `siteguard_update_repo` → `fdwpg_update_repo`.
+- New name, slug and text domain `site-login-guard`, main file `site-login-guard.php`, prefixes `SLGUARD_` (classes/constants) and `slguard_` / `_slguard_` (options, tables, transients, user meta, hooks, form fields, cookie, JS globals).
+- One-time, idempotent, multisite-aware migration on activation and on the DB-version check: `siteguard_options` → `slguard_options`, `siteguard_github_token` → `slguard_github_token`, `{prefix}siteguard_log/ips` → `{prefix}slguard_log/ips`, user meta `_sg_*` → `_slguard_*` (TOTP secret, method, last step, backup codes, fail counters). 2FA enrolments and backup codes keep working.
+- Activating Site Login Guard deactivates SiteGuard Security and shows a one-time notice. Legacy data stays until uninstall; `uninstall.php` removes new and legacy names.
+- `SITEGUARD_DISABLE` still works next to the new `SLGUARD_DISABLE`. Filters renamed: `siteguard_2fa_required` → `slguard_2fa_required`, `siteguard_update_repo` → `slguard_update_repo`.
 - Requires WordPress 6.2 (uses `%i` table placeholders).
 
 **Builds**
 - `bin/build.sh github|wporg`: GitHub build keeps the Releases updater and `Update URI`; the WordPress.org build strips the updater class, its require, the Updates tab, the token option, the header and the readme Updates section. The updater require is guarded with `file_exists()`.
+- The GitHub updater only installs the release asset `site-login-guard-<ver>-github.zip` (no zipball fallback) and always lands it in `site-login-guard/`. Releases also carry the `siteguard-security-1.1.1.zip` bridge for sites still on 1.1.0.
 
 **Security**
 - S1: a successful login no longer resets the IP failure counter; it only forgives failures made against that same account in the current streak.
@@ -34,7 +35,7 @@ Renamed to **FDWP Guard** and prepared for WordPress.org.
 - F2: the profile screen no longer writes a pending authenticator key to user meta on every view (short-lived transient, saved only on POST with a correct code).
 - F3: the "Resend code" form is no longer nested in `<p id="nav">`.
 - F4: dashboard status pills are no longer double-escaped.
-- F5: Cloudflare ranges are filterable (`fdwpg_cloudflare_ranges`) with an optional weekly refresh from cloudflare.com that validates every CIDR before storing.
+- F5: Cloudflare ranges are filterable (`slguard_cloudflare_ranges`) with an optional weekly refresh from cloudflare.com that validates every CIDR before storing.
 
 **WordPress.org readiness**
 - Every script and style is enqueued (no inline `<script>`, `<style>` or `onclick`); CAPTCHA settings passed with `wp_add_inline_script`.

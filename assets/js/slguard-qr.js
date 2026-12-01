@@ -1,15 +1,15 @@
 /**
- * FDWP Guard: draws the authenticator QR code and handles the "Move to a new phone" button.
+ * Site Login Guard: draws the authenticator QR code and handles the "Move to a new phone" button.
  */
 ( function () {
 	'use strict';
 
 	function drawQr() {
-		var el = document.getElementById( 'fdwpg-qr' );
-		if ( ! el || typeof window.fdwpgQrcode === 'undefined' ) {
+		var el = document.getElementById( 'slguard-qr' );
+		if ( ! el || typeof window.slguardQrcode === 'undefined' ) {
 			return;
 		}
-		var qr = window.fdwpgQrcode( 0, 'M' );
+		var qr = window.slguardQrcode( 0, 'M' );
 		qr.addData( el.getAttribute( 'data-uri' ) );
 		qr.make();
 		el.innerHTML = qr.createSvgTag( parseInt( el.getAttribute( 'data-size' ), 10 ) || 4, 0 );
@@ -21,10 +21,10 @@
 	}
 
 	function bindReveal() {
-		var buttons = document.querySelectorAll( '[data-fdwpg-reveal]' );
+		var buttons = document.querySelectorAll( '[data-slguard-reveal]' );
 		for ( var i = 0; i < buttons.length; i++ ) {
 			buttons[ i ].addEventListener( 'click', function ( e ) {
-				var target = document.getElementById( e.currentTarget.getAttribute( 'data-fdwpg-reveal' ) );
+				var target = document.getElementById( e.currentTarget.getAttribute( 'data-slguard-reveal' ) );
 				if ( target ) {
 					target.hidden = false;
 					var input = target.querySelector( 'input' );

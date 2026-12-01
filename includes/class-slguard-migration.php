@@ -2,62 +2,62 @@
 /**
  * One-time, idempotent copy of data from the old "SiteGuard Security" plugin.
  *
- * @package FDWPGuard
+ * @package SiteLoginGuard
  */
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Legacy names (siteguard_* options, {prefix}siteguard_* tables, _sg_* usermeta) are copied
- * into the new fdwpg names. Legacy data is left in place (so a rollback still works) and is
+ * into the new slguard names. Legacy data is left in place (so a rollback still works) and is
  * removed by uninstall.php. Every step skips data that already exists under the new name,
  * so running it again never duplicates or overwrites anything.
  */
-class FDWPG_Migration {
+class SLGUARD_Migration {
 
-	const SITE_FLAG = 'fdwpg_migrated';
-	const META_FLAG = 'fdwpg_meta_migrated';
+	const SITE_FLAG = 'slguard_migrated';
+	const META_FLAG = 'slguard_meta_migrated';
 
 	/** Legacy usermeta key => new key (single value per user). */
 	const META_MAP = array(
-		'_sg_tfa_method'     => '_fdwpg_tfa_method',
-		'_sg_totp_secret'    => '_fdwpg_totp_secret',
-		'_sg_totp_last_step' => '_fdwpg_totp_last_step',
-		'_sg_2fa_fails'      => '_fdwpg_2fa_fails',
+		'_sg_tfa_method'     => '_slguard_tfa_method',
+		'_sg_totp_secret'    => '_slguard_totp_secret',
+		'_sg_totp_last_step' => '_slguard_totp_last_step',
+		'_sg_2fa_fails'      => '_slguard_2fa_fails',
 	);
 
 	/** Legacy backup-code key (one row per code) => new key. */
-	const META_BACKUP = array( '_sg_backup_code', '_fdwpg_backup_code' );
+	const META_BACKUP = array( '_sg_backup_code', '_slguard_backup_code' );
 
 	/** Copy options and table rows for the current site. */
 	public static function migrate_site() {
 		global $wpdb;
-		if ( get_option( self::SITE_FLAG ) || ! FDWPG_Install::tables_ok() ) {
+		if ( get_option( self::SITE_FLAG ) || ! SLGUARD_Install::tables_ok() ) {
 			return;
 		}
 
 		$legacy = get_option( 'siteguard_options' );
 		if ( is_array( $legacy ) ) {
-			$current = get_option( FDWPG_Options::KEY );
-			if ( ! is_array( $current ) || $current === FDWPG_Options::defaults() ) {
-				$merged = array_merge( FDWPG_Options::defaults(), array_intersect_key( $legacy, FDWPG_Options::defaults() ) );
-				update_option( FDWPG_Options::KEY, $merged, true );
-				FDWPG_Options::flush();
+			$current = get_option( SLGUARD_Options::KEY );
+			if ( ! is_array( $current ) || $current === SLGUARD_Options::defaults() ) {
+				$merged = array_merge( SLGUARD_Options::defaults(), array_intersect_key( $legacy, SLGUARD_Options::defaults() ) );
+				update_option( SLGUARD_Options::KEY, $merged, true );
+				SLGUARD_Options::flush();
 			}
 		}
-		// @fdwpg-updater-start
+		// @slguard-updater-start
 		$token = get_site_option( 'siteguard_github_token' );
-		if ( is_string( $token ) && '' !== $token && false === get_site_option( 'fdwpg_github_token' ) ) {
-			update_site_option( 'fdwpg_github_token', $token );
+		if ( is_string( $token ) && '' !== $token && false === get_site_option( 'slguard_github_token' ) ) {
+			update_site_option( 'slguard_github_token', $token );
 		}
-		// @fdwpg-updater-end
+		// @slguard-updater-end
 
 		$old_log = $wpdb->prefix . 'siteguard_log';
 		$old_ips = $wpdb->prefix . 'siteguard_ips';
-		$new_log = FDWPG_Install::table_log();
-		$new_ips = FDWPG_Install::table_ips();
+		$new_log = SLGUARD_Install::table_log();
+		$new_ips = SLGUARD_Install::table_ips();
 
-		if ( FDWPG_Install::table_exists( $old_log ) ) {
+		if ( SLGUARD_Install::table_exists( $old_log ) ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time copy between the plugin's own tables.
 			$wpdb->query(
 				$wpdb->prepare(
@@ -72,11 +72,11 @@ class FDWPG_Migration {
 			);
 		}
 
-		if ( FDWPG_Install::table_exists( $old_ips ) ) {
+		if ( SLGUARD_Install::table_exists( $old_ips ) ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time copy between the plugin's own tables.
 			$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY locked_until DESC LIMIT 5000', $old_ips ) );
 			foreach ( (array) $rows as $r ) {
-				$key = FDWPG_IP::counter_key( $r->ip );
+				$key = SLGUARD_IP::counter_key( $r->ip );
 				if ( '' === $key ) {
 					continue;
 				}

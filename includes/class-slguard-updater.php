@@ -2,7 +2,7 @@
 /**
  * GitHub Releases updater (GitHub build only; stripped from the WordPress.org build).
  *
- * @package FDWPGuard
+ * @package SiteLoginGuard
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -13,15 +13,16 @@ defined( 'ABSPATH' ) || exit;
  * - `Update URI: https://github.com/<repo>` in the plugin header makes WP 5.8+ ask
  *   `update_plugins_github.com`; `site_transient_update_plugins` covers cached reads.
  * - Only non-draft, non-prerelease releases whose tag parses as a version strictly newer
- *   than FDWPG_VERSION are offered (no phantom updates on re-tag).
- * - Built `.zip` release asset preferred; zipball fallback is renamed to the slug.
- * - Token (private repo): wp-config constant FDWPG_GITHUB_TOKEN (legacy SITEGUARD_GITHUB_TOKEN), or the field on
- *   FDWP Guard → Updates. Sent only to api.github.com/repos/<this repo>/.
+ *   than SLGUARD_VERSION are offered (no phantom updates on re-tag).
+ * - Only the release asset site-login-guard-<ver>-github.zip is installed (it unpacks to
+ *   site-login-guard/; upgrader_source_selection renames any other folder to the slug).
+ * - Token (private repo): wp-config constant SLGUARD_GITHUB_TOKEN (legacy SITEGUARD_GITHUB_TOKEN), or the field on
+ *   Site Login Guard → Updates. Sent only to api.github.com/repos/<this repo>/.
  */
-class FDWPG_Updater {
+class SLGUARD_Updater {
 
 	const REPO      = 'faidodaisen/siteguard-security';
-	const CACHE_KEY = 'fdwpg_update_check';
+	const CACHE_KEY = 'slguard_update_check';
 	const CACHE_TTL = 21600; // 6h.
 	const ERROR_TTL = 1800;  // 30 min.
 
@@ -46,7 +47,7 @@ class FDWPG_Updater {
 	/* ---------------- config ---------------- */
 
 	public static function repo() {
-		$repo = (string) apply_filters( 'fdwpg_update_repo', self::REPO );
+		$repo = (string) apply_filters( 'slguard_update_repo', self::REPO );
 		return preg_match( '#^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$#', $repo ) ? $repo : self::REPO;
 	}
 
@@ -56,7 +57,7 @@ class FDWPG_Updater {
 	 * @return string
 	 */
 	private static function constant_token() {
-		foreach ( array( 'FDWPG_GITHUB_TOKEN', 'SITEGUARD_GITHUB_TOKEN' ) as $name ) {
+		foreach ( array( 'SLGUARD_GITHUB_TOKEN', 'SITEGUARD_GITHUB_TOKEN' ) as $name ) {
 			if ( defined( $name ) && is_string( constant( $name ) ) && '' !== constant( $name ) ) {
 				return trim( constant( $name ) );
 			}
@@ -69,7 +70,7 @@ class FDWPG_Updater {
 		if ( '' !== $const ) {
 			return $const;
 		}
-		return trim( (string) get_site_option( 'fdwpg_github_token', '' ) );
+		return trim( (string) get_site_option( 'slguard_github_token', '' ) );
 	}
 
 	public static function token_from_constant() {
@@ -77,7 +78,7 @@ class FDWPG_Updater {
 	}
 
 	public static function basename() {
-		return plugin_basename( FDWPG_FILE );
+		return plugin_basename( SLGUARD_FILE );
 	}
 
 	public static function slug() {
@@ -86,7 +87,7 @@ class FDWPG_Updater {
 
 	private static function headers( $download = false ) {
 		$h     = array(
-			'User-Agent' => 'FDWP-Guard/' . FDWPG_VERSION,
+			'User-Agent' => 'Site-Login-Guard/' . SLGUARD_VERSION,
 			'Accept'     => $download ? 'application/octet-stream' : 'application/vnd.github+json',
 		);
 		$token = self::token();
@@ -119,20 +120,20 @@ class FDWPG_Updater {
 		if ( 200 !== $code ) {
 			if ( 404 === $code ) {
 				$msg = '' === self::token()
-					? __( 'Repository not found on GitHub.', 'fdwp-guard' )
-					: __( 'Repository not found, or the saved token cannot read it. Remove the token under FDWP Guard → Updates (it is not needed for the public repository).', 'fdwp-guard' );
+					? __( 'Repository not found on GitHub.', 'site-login-guard' )
+					: __( 'Repository not found, or the saved token cannot read it. Remove the token under Site Login Guard → Updates (it is not needed for the public repository).', 'site-login-guard' );
 			} elseif ( 401 === $code || 403 === $code ) {
-				$msg = __( 'GitHub refused the request: the token is invalid/expired, or the hourly rate limit was hit.', 'fdwp-guard' );
+				$msg = __( 'GitHub refused the request: the token is invalid/expired, or the hourly rate limit was hit.', 'site-login-guard' );
 			} else {
 				/* translators: %d HTTP status */
-				$msg = sprintf( __( 'GitHub returned HTTP %d.', 'fdwp-guard' ), $code );
+				$msg = sprintf( __( 'GitHub returned HTTP %d.', 'site-login-guard' ), $code );
 			}
 			self::cache_failure( $msg );
 			return null;
 		}
 		$releases = json_decode( (string) wp_remote_retrieve_body( $res ), true );
 		if ( ! is_array( $releases ) ) {
-			self::cache_failure( __( 'GitHub returned an unreadable response.', 'fdwp-guard' ) );
+			self::cache_failure( __( 'GitHub returned an unreadable response.', 'site-login-guard' ) );
 			return null;
 		}
 
@@ -145,24 +146,22 @@ class FDWPG_Updater {
 			if ( '' === $version || ( $best && version_compare( $version, $best['version'], '<=' ) ) ) {
 				continue;
 			}
+			// Only our own build asset (site-login-guard-<ver>-github.zip). Releases without it are
+			// skipped: the same repository also hosts the siteguard-security bridge zips, and a
+			// source zipball would install the development tree.
 			$package = '';
-			$asset   = false;
 			$sha256  = '';
 			foreach ( ( isset( $r['assets'] ) && is_array( $r['assets'] ) ) ? $r['assets'] : array() as $a ) {
 				$name = is_array( $a ) && isset( $a['name'] ) ? strtolower( (string) $a['name'] ) : '';
-				if ( '.zip' !== substr( $name, -4 ) ) {
+				if ( ! self::is_package_name( $name ) ) {
 					continue;
 				}
 				// Private repo: browser URL needs a session, the API asset URL works with a token.
 				$package = '' !== self::token() ? (string) ( $a['url'] ?? '' ) : (string) ( $a['browser_download_url'] ?? '' );
-				$asset   = '' !== $package;
 				if ( isset( $a['digest'] ) && preg_match( '/^sha256:([0-9a-f]{64})$/', strtolower( (string) $a['digest'] ), $m ) ) {
 					$sha256 = $m[1];
 				}
 				break;
-			}
-			if ( '' === $package ) {
-				$package = (string) ( $r['zipball_url'] ?? '' );
 			}
 			if ( '' === $package ) {
 				continue;
@@ -173,7 +172,7 @@ class FDWPG_Updater {
 				'url'       => (string) ( $r['html_url'] ?? '' ),
 				'notes'     => (string) ( $r['body'] ?? '' ),
 				'published' => (string) ( $r['published_at'] ?? '' ),
-				'asset'     => $asset,
+				'asset'     => true,
 				'sha256'    => $sha256,
 			);
 		}
@@ -194,12 +193,22 @@ class FDWPG_Updater {
 		delete_site_transient( self::CACHE_KEY );
 	}
 
+	/**
+	 * Release asset name of the GitHub build: site-login-guard-<version>-github.zip.
+	 *
+	 * @param string $name Lower-cased asset name.
+	 * @return bool
+	 */
+	public static function is_package_name( $name ) {
+		return (bool) preg_match( '/^site-login-guard-\d+(?:\.\d+)+-github\.zip$/', (string) $name );
+	}
+
 	public static function normalize_version( $tag ) {
 		return preg_match( '/(\d+(?:\.\d+)+)/', $tag, $m ) ? $m[1] : '';
 	}
 
 	public static function is_newer( $remote ) {
-		return version_compare( $remote, FDWPG_VERSION, '>' );
+		return version_compare( $remote, SLGUARD_VERSION, '>' );
 	}
 
 	/* ---------------- WP plumbing ---------------- */
@@ -260,7 +269,7 @@ class FDWPG_Updater {
 			return $result;
 		}
 		return (object) array(
-			'name'          => 'FDWP Guard',
+			'name'          => 'Site Login Guard',
 			'slug'          => self::slug(),
 			'version'       => $r['version'],
 			'author'        => 'Fido Design',
@@ -271,7 +280,7 @@ class FDWPG_Updater {
 			'last_updated'  => $r['published'],
 			'download_link' => $r['package'],
 			'sections'      => array(
-				'description' => '<p>' . esc_html__( 'Login protection: brute-force lockout, login logs, IP lists, CAPTCHA and two-factor authentication.', 'fdwp-guard' ) . '</p>',
+				'description' => '<p>' . esc_html__( 'Login protection: brute-force lockout, login logs, IP lists, CAPTCHA and two-factor authentication.', 'site-login-guard' ) . '</p>',
 				'changelog'   => self::render_notes( $r['notes'], $r['url'] ),
 			),
 		);
@@ -307,7 +316,7 @@ class FDWPG_Updater {
 		if ( $list ) {
 			$out .= '</ul>';
 		}
-		return $out . '<p><a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . esc_html__( 'View this release on GitHub', 'fdwp-guard' ) . '</a></p>';
+		return $out . '<p><a href="' . esc_url( $url ) . '" target="_blank" rel="noopener">' . esc_html__( 'View this release on GitHub', 'site-login-guard' ) . '</a></p>';
 	}
 
 	private static function inline( $t ) {
@@ -353,16 +362,16 @@ class FDWPG_Updater {
 			if ( in_array( $code, array( 301, 302, 303, 307, 308 ), true ) ) {
 				$url = (string) wp_remote_retrieve_header( $res, 'location' );
 				if ( '' === $url || 0 !== strpos( $url, 'https://' ) ) {
-					return new WP_Error( 'fdwpg_download', __( 'GitHub returned an invalid download location.', 'fdwp-guard' ) );
+					return new WP_Error( 'slguard_download', __( 'GitHub returned an invalid download location.', 'site-login-guard' ) );
 				}
 			} elseif ( 200 === $code ) {
-				$file = wp_tempnam( 'fdwp-guard.zip' );
+				$file = wp_tempnam( 'site-login-guard.zip' );
 				if ( ! $file || false === file_put_contents( $file, wp_remote_retrieve_body( $res ) ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- temp file from wp_tempnam(), like download_url().
-					return new WP_Error( 'fdwpg_download', __( 'Could not save the downloaded update.', 'fdwp-guard' ) );
+					return new WP_Error( 'slguard_download', __( 'Could not save the downloaded update.', 'site-login-guard' ) );
 				}
 			} else {
 				/* translators: %d HTTP status */
-				return new WP_Error( 'fdwpg_download', sprintf( __( 'GitHub refused the download (HTTP %d). Check the token under FDWP Guard → Updates.', 'fdwp-guard' ), $code ) );
+				return new WP_Error( 'slguard_download', sprintf( __( 'GitHub refused the download (HTTP %d). Check the token under Site Login Guard → Updates.', 'site-login-guard' ), $code ) );
 			}
 		}
 		if ( '' === $file ) {
@@ -375,12 +384,12 @@ class FDWPG_Updater {
 		$r = self::latest_release();
 		if ( $r && $r['package'] === $package && ! empty( $r['sha256'] ) && ! hash_equals( $r['sha256'], (string) hash_file( 'sha256', $file ) ) ) {
 			wp_delete_file( $file );
-			return new WP_Error( 'fdwpg_checksum', __( 'The FDWP Guard update download failed its checksum check. Nothing was changed; please try again.', 'fdwp-guard' ) );
+			return new WP_Error( 'slguard_checksum', __( 'The Site Login Guard update download failed its checksum check. Nothing was changed; please try again.', 'site-login-guard' ) );
 		}
 		return $file;
 	}
 
-	/** GitHub zipball unpacks to owner-repo-sha/; rename it to the plugin slug. */
+	/** Make sure the package lands in the plugin slug folder (site-login-guard/), whatever the zip root is called. */
 	public static function fix_source_dir( $source, $remote_source, $upgrader = null, $args = array() ) {
 		if ( is_wp_error( $source ) || ! is_array( $args ) || ( $args['plugin'] ?? '' ) !== self::basename() ) {
 			return $source;
@@ -398,7 +407,7 @@ class FDWPG_Updater {
 			$wp_filesystem->delete( $target, true );
 		}
 		if ( ! $wp_filesystem->move( untrailingslashit( $source ), $target ) ) {
-			return new WP_Error( 'fdwpg_rename', __( 'Could not rename the downloaded package folder. The update was not installed.', 'fdwp-guard' ) );
+			return new WP_Error( 'slguard_rename', __( 'Could not rename the downloaded package folder. The update was not installed.', 'site-login-guard' ) );
 		}
 		return trailingslashit( $target );
 	}

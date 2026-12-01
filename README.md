@@ -1,4 +1,4 @@
-# FDWP Guard
+# Site Login Guard
 
 WordPress login protection by Fido Design. Free, no account, no upsell. Formerly **SiteGuard Security** (renamed in 2.0.0 because "SiteGuard" is another vendor's brand).
 
@@ -11,38 +11,41 @@ Requires WordPress 6.2+ and PHP 7.4+.
 
 ## Install on a client site
 
-1. Download `fdwp-guard-<version>-github.zip` from the latest [release](../../releases/latest).
+1. Download `site-login-guard-<version>-github.zip` from the latest [release](../../releases/latest).
 2. WP Admin → Plugins → Add New → Upload Plugin.
-3. New releases then show up in **Dashboard → Updates** and **Plugins** like any other plugin (checked every 6 hours, or press **FDWP Guard → Updates → Check now**).
+3. New releases then show up in **Dashboard → Updates** and **Plugins** like any other plugin (checked every 6 hours, or press **Site Login Guard → Updates → Check now**).
 
 ### Moving from SiteGuard Security 1.x
 
-Upload and activate FDWP Guard while SiteGuard Security is still active. On activation it copies:
+Sites that update through the 1.x GitHub updater get the bridge release **1.1.1** first (branch `bridge-1.1.1`). It stays the active, protecting plugin, downloads `site-login-guard-<ver>-github.zip` from this repository, installs it into `wp-content/plugins/site-login-guard/` and activates it; the activation below does the rest. Manual route:
 
-- the `siteguard_options` settings (and the GitHub token, if any) to `fdwpg_options`;
-- the `{prefix}siteguard_log` and `{prefix}siteguard_ips` rows to `{prefix}fdwpg_log` / `{prefix}fdwpg_ips`;
-- every user's 2FA data (`_sg_tfa_method`, `_sg_totp_secret`, `_sg_totp_last_step`, `_sg_backup_code`, `_sg_2fa_fails`) to `_fdwpg_*`. Backup codes keep working (same HMAC scheme).
 
-It then deactivates SiteGuard Security and shows a one-time notice. Legacy data is left in place (so a rollback is possible) and removed when FDWP Guard is deleted. The migration is idempotent and multisite-aware, and also runs on the DB-version check, so network-activated sites and sites created later are covered.
+Upload and activate Site Login Guard while SiteGuard Security is still active. On activation it copies:
 
-The kill switch `SITEGUARD_DISABLE` is still honoured next to the new `FDWPG_DISABLE`.
+- the `siteguard_options` settings (and the GitHub token, if any) to `slguard_options`;
+- the `{prefix}siteguard_log` and `{prefix}siteguard_ips` rows to `{prefix}slguard_log` / `{prefix}slguard_ips`;
+- every user's 2FA data (`_sg_tfa_method`, `_sg_totp_secret`, `_sg_totp_last_step`, `_sg_backup_code`, `_sg_2fa_fails`) to `_slguard_*`. Backup codes keep working (same HMAC scheme).
 
-Renamed hooks: the `siteguard_2fa_required` filter is now `fdwpg_2fa_required`; `siteguard_update_repo` is now `fdwpg_update_repo`.
+It then deactivates SiteGuard Security and shows a one-time notice. Legacy data is left in place (so a rollback is possible) and removed when Site Login Guard is deleted. The migration is idempotent and multisite-aware, and also runs on the DB-version check, so network-activated sites and sites created later are covered.
+
+The kill switch `SITEGUARD_DISABLE` is still honoured next to the new `SLGUARD_DISABLE`.
+
+Renamed hooks: the `siteguard_2fa_required` filter is now `slguard_2fa_required`; `siteguard_update_repo` is now `slguard_update_repo`.
 
 ## Builds
 
 ```bash
-bash bin/build.sh github   # dist/fdwp-guard-<version>-github.zip (keeps the GitHub updater + Update URI)
-bash bin/build.sh wporg    # dist/fdwp-guard-<version>-wporg.zip  (updater stripped)
+bash bin/build.sh github   # dist/site-login-guard-<version>-github.zip (keeps the GitHub updater + Update URI)
+bash bin/build.sh wporg    # dist/site-login-guard-<version>-wporg.zip  (updater stripped)
 ```
 
-Both are built from `git archive HEAD` (commit first). The wporg build removes `includes/class-fdwpg-updater.php`, every block between `@fdwpg-updater-start` / `@fdwpg-updater-end`, the `Update URI` header and the readme `== Updates ==` section, and fails if anything updater-related is left.
+Both are built from `git archive HEAD` (commit first). The wporg build removes `includes/class-slguard-updater.php`, every block between `@slguard-updater-start` / `@slguard-updater-end`, the `Update URI` header and the readme `== Updates ==` section, and fails if anything updater-related is left.
 
 ## Release a new version
 
 1. Bump the version in **three** places (the release workflow refuses mismatches):
-   - `fdwp-guard.php` header `Version:`
-   - `define( 'FDWPG_VERSION', ... )` in the same file
+   - `site-login-guard.php` header `Version:`
+   - `define( 'SLGUARD_VERSION', ... )` in the same file
    - `readme.txt` → `Stable tag:`
 2. Add a `## x.y.z` section to `CHANGELOG.md` (it becomes the release notes).
 3. Commit, then tag and push:
@@ -52,7 +55,7 @@ Both are built from `git archive HEAD` (commit first). The wporg build removes `
    ```
 4. GitHub Actions lints on PHP 7.4–8.4, runs `tests/test-*.php`, builds both zips, attaches the GitHub zip to the release and keeps the wporg zip as a workflow artifact.
 
-No token is needed (public repository). A token under **FDWP Guard → Updates** (or `FDWPG_GITHUB_TOKEN`) is optional, only for GitHub's hourly API limit or a private fork.
+No token is needed (public repository). A token under **Site Login Guard → Updates** (or `SLGUARD_GITHUB_TOKEN`) is optional, only for GitHub's hourly API limit or a private fork.
 
 ## Tests
 
@@ -64,4 +67,4 @@ wp eval-file tests/wp/test-lockout.php   # inside a site with the plugin active:
 
 ## Emergency off switch
 
-`define( 'FDWPG_DISABLE', true );` (or the old `SITEGUARD_DISABLE`) in `wp-config.php`, or rename the plugin folder, turns every login check off. Settings are kept.
+`define( 'SLGUARD_DISABLE', true );` (or the old `SITEGUARD_DISABLE`) in `wp-config.php`, or rename the plugin folder, turns every login check off. Settings are kept.

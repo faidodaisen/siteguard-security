@@ -30,6 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -39,12 +41,12 @@ jobs:
       - name: Check version matches tag
         run: |
           TAG="${GITHUB_REF_NAME#v}"
-          HEADER=$(grep -m1 -E '^\s*\*\s*Version:' fdwp-guard.php | sed -E 's/.*Version:\s*//; s/\s*$//')
-          CONST=$(grep -m1 "define( 'FDWPG_VERSION'" fdwp-guard.php | sed -E "s/.*'FDWPG_VERSION', '([^']+)'.*/\1/")
+          HEADER=$(grep -m1 -E '^\s*\*\s*Version:' site-login-guard.php | sed -E 's/.*Version:\s*//; s/\s*$//')
+          CONST=$(grep -m1 "define( 'SLGUARD_VERSION'" site-login-guard.php | sed -E "s/.*'SLGUARD_VERSION', '([^']+)'.*/\1/")
           STABLE=$(grep -m1 -E '^Stable tag:' readme.txt | sed -E 's/Stable tag:\s*//; s/\s*$//')
           echo "tag=$TAG header=$HEADER const=$CONST stable=$STABLE"
           if [ "$TAG" != "$HEADER" ] || [ "$TAG" != "$CONST" ] || [ "$TAG" != "$STABLE" ]; then
-            echo "::error::Version mismatch. Bump Version header, FDWPG_VERSION and readme Stable tag to $TAG."
+            echo "::error::Version mismatch. Bump Version header, SLGUARD_VERSION and readme Stable tag to $TAG."
             exit 1
           fi
 
@@ -65,18 +67,36 @@ jobs:
           if [ ! -s notes.md ]; then echo "Release $TAG" > notes.md; fi
           cat notes.md
 
-      # Only the GitHub build is attached: the updater installs the first .zip asset it finds.
+      # Sites still on siteguard-security 1.1.0 install the FIRST .zip asset of the newest release
+      # into siteguard-security/. So the bridge zip (siteguard-security-1.1.1.zip, built from the
+      # bridge-1.1.1 branch) is uploaded first; it keeps those sites protected and installs
+      # site-login-guard itself. The Site Login Guard updater only accepts
+      # site-login-guard-<ver>-github.zip, so it ignores the bridge asset.
+      - name: Build bridge zip (bridge-1.1.1 branch)
+        run: |
+          if git ls-remote --exit-code --heads origin bridge-1.1.1 >/dev/null; then
+            git fetch origin bridge-1.1.1
+            git worktree add ../bridge FETCH_HEAD
+            (cd ../bridge && bash bin/build.sh)
+            cp ../bridge/dist/siteguard-security-*.zip dist/
+          fi
+          ls -l dist/
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" "dist/fdwp-guard-$TAG-github.zip" \
-            --title "FDWP Guard $TAG" \
-            --notes-file notes.md
+          BRIDGE=$(ls dist/siteguard-security-*.zip 2>/dev/null | head -1 || true)
+          if [ -n "$BRIDGE" ]; then
+            gh release create "$GITHUB_REF_NAME" "$BRIDGE" --title "Site Login Guard $TAG" --notes-file notes.md
+            gh release upload "$GITHUB_REF_NAME" "dist/site-login-guard-$TAG-github.zip"
+          else
+            gh release create "$GITHUB_REF_NAME" "dist/site-login-guard-$TAG-github.zip" --title "Site Login Guard $TAG" --notes-file notes.md
+          fi
 
       - name: Keep the WordPress.org build as a workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: fdwp-guard-wporg
-          path: dist/fdwp-guard-*-wporg.zip
+          name: site-login-guard-wporg
+          path: dist/site-login-guard-*-wporg.zip

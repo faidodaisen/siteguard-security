@@ -2,7 +2,7 @@
 /**
  * Brute-force protection, login logging, blacklist enforcement, custom login errors.
  *
- * @package FDWPGuard
+ * @package SiteLoginGuard
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -21,16 +21,16 @@ defined( 'ABSPATH' ) || exit;
  * and from IPs where that user logged in successfully before (so a botnet cannot keep the
  * real owner out).
  */
-class FDWPG_BruteForce {
+class SLGUARD_BruteForce {
 
 	/** Error codes that mean "wrong credentials" and count toward a lockout. */
-	const CREDENTIAL_CODES = array( 'invalid_username', 'incorrect_password', 'invalid_email', 'fdwpg_invalid', 'authentication_failed', 'invalid_application_credentials', 'application_passwords_disabled_for_user' );
+	const CREDENTIAL_CODES = array( 'invalid_username', 'incorrect_password', 'invalid_email', 'slguard_invalid', 'authentication_failed', 'invalid_application_credentials', 'application_passwords_disabled_for_user' );
 
 	/** Events that are collapsed into one row per IP and minute. */
 	const NOISY = array( 'failed', 'blocked', 'captcha_fail', '2fa_fail', 'captcha_error' );
 
-	const M_USER_LOCK = '_fdwpg_user_lock';
-	const M_KNOWN_IPS = '_fdwpg_known_ips';
+	const M_USER_LOCK = '_slguard_user_lock';
+	const M_KNOWN_IPS = '_slguard_known_ips';
 	const USER_WINDOW = 3600;
 
 	/**
@@ -63,7 +63,7 @@ class FDWPG_BruteForce {
 	public static function get_row( $key ) {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- live lockout state in the plugin's own table; caching would defeat the lockout.
-		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE ip = %s', FDWPG_Install::table_ips(), $key ) );
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE ip = %s', SLGUARD_Install::table_ips(), $key ) );
 	}
 
 	/**
@@ -73,14 +73,14 @@ class FDWPG_BruteForce {
 	 * @return int
 	 */
 	public static function locked_for( $ip = null ) {
-		if ( ! FDWPG_Options::get( 'bf_enabled' ) ) {
+		if ( ! SLGUARD_Options::get( 'bf_enabled' ) ) {
 			return 0;
 		}
-		$ip = $ip ? $ip : FDWPG_IP::current();
-		if ( FDWPG_IP::is_whitelisted( $ip ) ) {
+		$ip = $ip ? $ip : SLGUARD_IP::current();
+		if ( SLGUARD_IP::is_whitelisted( $ip ) ) {
 			return 0;
 		}
-		$row = self::get_row( FDWPG_IP::counter_key( $ip ) );
+		$row = self::get_row( SLGUARD_IP::counter_key( $ip ) );
 		if ( ! $row ) {
 			return 0;
 		}
@@ -95,9 +95,9 @@ class FDWPG_BruteForce {
 	 * @return int
 	 */
 	public static function attempts_left( $ip = null ) {
-		$ip  = $ip ? $ip : FDWPG_IP::current();
-		$row = self::get_row( FDWPG_IP::counter_key( $ip ) );
-		$max = max( 1, (int) FDWPG_Options::get( 'max_retries' ) );
+		$ip  = $ip ? $ip : SLGUARD_IP::current();
+		$row = self::get_row( SLGUARD_IP::counter_key( $ip ) );
+		$max = max( 1, (int) SLGUARD_Options::get( 'max_retries' ) );
 		return $row ? max( 0, $max - (int) $row->fails ) : $max;
 	}
 
@@ -111,9 +111,9 @@ class FDWPG_BruteForce {
 	 */
 	public static function log( $event, $username = '', $detail = '', $ip = null ) {
 		global $wpdb;
-		$ip    = $ip ? $ip : FDWPG_IP::current();
+		$ip    = $ip ? $ip : SLGUARD_IP::current();
 		$event = self::cut( $event, 20 );
-		$table = FDWPG_Install::table_log();
+		$table = SLGUARD_Install::table_log();
 		$now   = time();
 		if ( in_array( $event, self::NOISY, true ) ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- plugin's own log table, write path.
@@ -182,23 +182,23 @@ class FDWPG_BruteForce {
 	 */
 	public static function record_failure( $username = '', $reason = 'failed', $count_user = true ) {
 		global $wpdb;
-		$ip                        = FDWPG_IP::current();
+		$ip                        = SLGUARD_IP::current();
 		self::$failed_this_request = true;
 		self::log( $reason, $username );
 
-		if ( FDWPG_IP::is_whitelisted( $ip ) ) {
+		if ( SLGUARD_IP::is_whitelisted( $ip ) ) {
 			return 0;
 		}
 		if ( $count_user ) {
 			self::user_failure( $username );
 		}
-		if ( ! FDWPG_Options::get( 'bf_enabled' ) ) {
+		if ( ! SLGUARD_Options::get( 'bf_enabled' ) ) {
 			return 0;
 		}
 
-		$o     = FDWPG_Options::all();
-		$t     = FDWPG_Install::table_ips();
-		$key   = FDWPG_IP::counter_key( $ip );
+		$o     = SLGUARD_Options::all();
+		$t     = SLGUARD_Install::table_ips();
+		$key   = SLGUARD_IP::counter_key( $ip );
 		$now   = time();
 		$max   = max( 1, (int) $o['max_retries'] );
 		$maxl  = max( 1, (int) $o['max_lockouts'] );
@@ -226,7 +226,7 @@ class FDWPG_BruteForce {
 		$locks   = $row ? (int) $row->lockouts : 1;
 		$applied = $row ? max( 0, (int) $row->locked_until - $now ) : $short;
 		/* translators: 1: lockout number, 2: duration such as "15 mins". */
-		self::log( 'lockout', $username, sprintf( __( 'Lockout #%1$d for %2$s', 'fdwp-guard' ), $locks, human_time_diff( $now, $now + $applied ) ) );
+		self::log( 'lockout', $username, sprintf( __( 'Lockout #%1$d for %2$s', 'site-login-guard' ), $locks, human_time_diff( $now, $now + $applied ) ) );
 		if ( $o['notify_admin'] && $locks >= max( 1, (int) $o['notify_after'] ) ) {
 			self::notify_admin( $key, $username, $locks, $applied );
 		}
@@ -241,7 +241,7 @@ class FDWPG_BruteForce {
 	 * @param string $username Typed login.
 	 */
 	private static function user_failure( $username ) {
-		if ( ! FDWPG_Options::get( 'user_lock_enabled' ) ) {
+		if ( ! SLGUARD_Options::get( 'user_lock_enabled' ) ) {
 			return;
 		}
 		$user = self::find_user( $username );
@@ -256,12 +256,12 @@ class FDWPG_BruteForce {
 			$s['count'] = 0;
 		}
 		$s['count'] = (int) $s['count'] + 1;
-		if ( $s['count'] >= max( 1, (int) FDWPG_Options::get( 'user_max_fails' ) ) ) {
-			$s['until'] = $now + max( 1, (int) FDWPG_Options::get( 'user_lock_minutes' ) ) * MINUTE_IN_SECONDS;
+		if ( $s['count'] >= max( 1, (int) SLGUARD_Options::get( 'user_max_fails' ) ) ) {
+			$s['until'] = $now + max( 1, (int) SLGUARD_Options::get( 'user_lock_minutes' ) ) * MINUTE_IN_SECONDS;
 			$s['count'] = 0;
 			$s['since'] = $now;
 			/* translators: %s: duration such as "15 mins". */
-			self::log( 'user_lock', $user->user_login, sprintf( __( 'Account password step locked for %s (failures from many IPs)', 'fdwp-guard' ), human_time_diff( $now, (int) $s['until'] ) ) );
+			self::log( 'user_lock', $user->user_login, sprintf( __( 'Account password step locked for %s (failures from many IPs)', 'site-login-guard' ), human_time_diff( $now, (int) $s['until'] ) ) );
 		}
 		update_user_meta( $user->ID, self::M_USER_LOCK, $s );
 	}
@@ -273,7 +273,7 @@ class FDWPG_BruteForce {
 	 * @return int
 	 */
 	public static function user_locked_for( $username ) {
-		if ( ! FDWPG_Options::get( 'user_lock_enabled' ) || FDWPG_IP::is_whitelisted() ) {
+		if ( ! SLGUARD_Options::get( 'user_lock_enabled' ) || SLGUARD_IP::is_whitelisted() ) {
 			return 0;
 		}
 		$user = self::find_user( $username );
@@ -286,7 +286,7 @@ class FDWPG_BruteForce {
 			return 0;
 		}
 		$known = get_user_meta( $user->ID, self::M_KNOWN_IPS, true );
-		$key   = FDWPG_IP::counter_key( FDWPG_IP::current() );
+		$key   = SLGUARD_IP::counter_key( SLGUARD_IP::current() );
 		if ( is_array( $known ) && isset( $known[ $key ] ) ) {
 			return 0; // The owner's usual network is never locked out by someone else's guesses.
 		}
@@ -299,7 +299,7 @@ class FDWPG_BruteForce {
 	 * @param WP_User $user User.
 	 */
 	private static function remember_ip( WP_User $user ) {
-		$key = FDWPG_IP::counter_key( FDWPG_IP::current() );
+		$key = SLGUARD_IP::counter_key( SLGUARD_IP::current() );
 		if ( '' === $key ) {
 			return;
 		}
@@ -325,7 +325,7 @@ class FDWPG_BruteForce {
 	public static function unlock( $key ) {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- plugin's own lockout table.
-		return $wpdb->delete( FDWPG_Install::table_ips(), array( 'ip' => $key ), array( '%s' ) );
+		return $wpdb->delete( SLGUARD_Install::table_ips(), array( 'ip' => $key ), array( '%s' ) );
 	}
 
 	/**
@@ -341,16 +341,16 @@ class FDWPG_BruteForce {
 		wp_mail(
 			get_option( 'admin_email' ),
 			/* translators: 1: site name, 2: IP address. */
-			sprintf( __( '[%1$s] Login lockout: %2$s', 'fdwp-guard' ), $site, $ip ),
+			sprintf( __( '[%1$s] Login lockout: %2$s', 'site-login-guard' ), $site, $ip ),
 			sprintf(
 				/* translators: 1: IP address, 2: site URL, 3: duration, 4: username, 5: lockout count, 6: admin URL. */
-				__( "IP %1\$s has been locked out of %2\$s for %3\$s after repeated failed logins.\nLast username tried: %4\$s\nTotal lockouts: %5\$d\n\nManage: %6\$s", 'fdwp-guard' ),
+				__( "IP %1\$s has been locked out of %2\$s for %3\$s after repeated failed logins.\nLast username tried: %4\$s\nTotal lockouts: %5\$d\n\nManage: %6\$s", 'site-login-guard' ),
 				$ip,
 				home_url( '/' ),
 				human_time_diff( 0, $seconds ),
 				$username,
 				$locks,
-				admin_url( 'admin.php?page=fdwp-guard' )
+				admin_url( 'admin.php?page=site-login-guard' )
 			)
 		);
 	}
@@ -364,16 +364,16 @@ class FDWPG_BruteForce {
 	 * @return string
 	 */
 	public static function msg( $key ) {
-		$val = (string) FDWPG_Options::get( $key );
+		$val = (string) SLGUARD_Options::get( $key );
 		switch ( $key ) {
 			case 'msg_attempts_left':
 				/* translators: %d: number of attempts left. */
-				return FDWPG_Options::DEFAULT_ATTEMPTS === $val ? __( '%d attempt(s) left before a temporary lockout.', 'fdwp-guard' ) : $val;
+				return SLGUARD_Options::DEFAULT_ATTEMPTS === $val ? __( '%d attempt(s) left before a temporary lockout.', 'site-login-guard' ) : $val;
 			case 'msg_locked':
 				/* translators: %s: time remaining, such as "15 mins". */
-				return FDWPG_Options::DEFAULT_LOCKED === $val ? __( 'Too many failed login attempts. Please try again in %s.', 'fdwp-guard' ) : $val;
+				return SLGUARD_Options::DEFAULT_LOCKED === $val ? __( 'Too many failed login attempts. Please try again in %s.', 'site-login-guard' ) : $val;
 			case 'msg_blacklisted':
-				return FDWPG_Options::DEFAULT_BLOCKED === $val || '' === $val ? __( 'Your IP address has been blocked from logging in.', 'fdwp-guard' ) : $val;
+				return SLGUARD_Options::DEFAULT_BLOCKED === $val || '' === $val ? __( 'Your IP address has been blocked from logging in.', 'site-login-guard' ) : $val;
 		}
 		return $val;
 	}
@@ -399,32 +399,32 @@ class FDWPG_BruteForce {
 	 * @return WP_User|WP_Error|null
 	 */
 	public static function gate( $user, $username, $password ) {
-		$ip = FDWPG_IP::current();
+		$ip = SLGUARD_IP::current();
 
-		if ( FDWPG_IP::is_blacklisted( $ip ) ) {
-			return new WP_Error( 'fdwpg_blacklisted', esc_html( self::msg( 'msg_blacklisted' ) ) );
+		if ( SLGUARD_IP::is_blacklisted( $ip ) ) {
+			return new WP_Error( 'slguard_blacklisted', esc_html( self::msg( 'msg_blacklisted' ) ) );
 		}
 		$left = self::locked_for( $ip );
 		if ( $left ) {
-			return new WP_Error( 'fdwpg_locked', esc_html( self::locked_message( $left ) ) );
+			return new WP_Error( 'slguard_locked', esc_html( self::locked_message( $left ) ) );
 		}
 		if ( '' !== (string) $username && '' !== (string) $password ) {
 			$uleft = self::user_locked_for( $username );
 			if ( $uleft ) {
 				// Same text as an IP lockout: no hint whether the password was right.
-				return new WP_Error( 'fdwpg_user_locked', esc_html( self::locked_message( $uleft ) ) );
+				return new WP_Error( 'slguard_user_locked', esc_html( self::locked_message( $uleft ) ) );
 			}
 		}
 
 		if ( is_wp_error( $user ) ) {
 			$cred = array_intersect( $user->get_error_codes(), array( 'invalid_username', 'incorrect_password', 'invalid_email' ) );
 			if ( $cred ) {
-				$msg = trim( (string) FDWPG_Options::get( 'msg_failed' ) );
-				if ( '' === $msg && FDWPG_Options::get( 'msg_generic' ) ) {
-					$msg = __( 'The username or password you entered is incorrect.', 'fdwp-guard' );
+				$msg = trim( (string) SLGUARD_Options::get( 'msg_failed' ) );
+				if ( '' === $msg && SLGUARD_Options::get( 'msg_generic' ) ) {
+					$msg = __( 'The username or password you entered is incorrect.', 'site-login-guard' );
 				}
 				if ( '' !== $msg ) {
-					return new WP_Error( 'fdwpg_invalid', '<strong>' . esc_html__( 'Error:', 'fdwp-guard' ) . '</strong> ' . esc_html( $msg ) );
+					return new WP_Error( 'slguard_invalid', '<strong>' . esc_html__( 'Error:', 'site-login-guard' ) . '</strong> ' . esc_html( $msg ) );
 				}
 			}
 		}
@@ -439,20 +439,20 @@ class FDWPG_BruteForce {
 	 */
 	public static function on_failed( $username, $error = null ) {
 		$code = is_wp_error( $error ) ? (string) $error->get_error_code() : 'authentication_failed';
-		if ( in_array( $code, array( 'fdwpg_blacklisted', 'fdwpg_locked' ), true ) ) {
+		if ( in_array( $code, array( 'slguard_blacklisted', 'slguard_locked' ), true ) ) {
 			self::log( 'blocked', $username, $code );
 			return;
 		}
-		if ( 'fdwpg_user_locked' === $code ) {
+		if ( 'slguard_user_locked' === $code ) {
 			// Still counts against the IP, but does not extend the account lock.
 			self::record_failure( $username, 'blocked', false );
 			return;
 		}
-		if ( 'fdwpg_captcha' === $code ) {
+		if ( 'slguard_captcha' === $code ) {
 			self::log( 'captcha_fail', $username );
 			return;
 		}
-		if ( 0 === strpos( $code, 'fdwpg_2fa' ) || in_array( $code, array( 'empty_username', 'empty_password' ), true ) ) {
+		if ( 0 === strpos( $code, 'slguard_2fa' ) || in_array( $code, array( 'empty_username', 'empty_password' ), true ) ) {
 			return; // Password was right (2FA refusal, logged elsewhere) or nothing was tried.
 		}
 		if ( in_array( $code, self::CREDENTIAL_CODES, true ) ) {
@@ -461,7 +461,7 @@ class FDWPG_BruteForce {
 		}
 		// Another plugin refused the login for its own reason: log it, do not count it.
 		/* translators: %s: error code. */
-		self::log( 'failed', $username, sprintf( __( 'Refused by another plugin: %s', 'fdwp-guard' ), $code ) );
+		self::log( 'failed', $username, sprintf( __( 'Refused by another plugin: %s', 'site-login-guard' ), $code ) );
 	}
 
 	/**
@@ -473,10 +473,10 @@ class FDWPG_BruteForce {
 	public static function on_success( $user_login, $user = null ) {
 		global $wpdb;
 		$user = $user instanceof WP_User ? $user : get_user_by( 'login', $user_login );
-		$key  = FDWPG_IP::counter_key( FDWPG_IP::current() );
+		$key  = SLGUARD_IP::counter_key( SLGUARD_IP::current() );
 		if ( $user && '' !== $key ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- atomic counter update in the plugin's own table.
-			$wpdb->query( $wpdb->prepare( 'UPDATE %i SET fails = IF(fails > user_fails, fails - user_fails, 0), user_fails = 0 WHERE ip = %s AND username IN (%s, %s) AND locked_until < %d', FDWPG_Install::table_ips(), $key, $user->user_login, $user->user_email, time() ) );
+			$wpdb->query( $wpdb->prepare( 'UPDATE %i SET fails = IF(fails > user_fails, fails - user_fails, 0), user_fails = 0 WHERE ip = %s AND username IN (%s, %s) AND locked_until < %d', SLGUARD_Install::table_ips(), $key, $user->user_login, $user->user_email, time() ) );
 			delete_user_meta( $user->ID, self::M_USER_LOCK );
 			self::remember_ip( $user );
 		}
@@ -503,7 +503,7 @@ class FDWPG_BruteForce {
 	 * @return bool
 	 */
 	public static function app_password_gate( $is_api ) {
-		if ( $is_api && ( FDWPG_IP::is_blacklisted() || self::locked_for() ) ) {
+		if ( $is_api && ( SLGUARD_IP::is_blacklisted() || self::locked_for() ) ) {
 			return false;
 		}
 		return $is_api;
@@ -516,12 +516,12 @@ class FDWPG_BruteForce {
 	 * @return string
 	 */
 	public static function login_errors( $errors ) {
-		if ( ! self::$failed_this_request || ! FDWPG_Options::get( 'bf_enabled' ) || FDWPG_IP::is_whitelisted() ) {
+		if ( ! self::$failed_this_request || ! SLGUARD_Options::get( 'bf_enabled' ) || SLGUARD_IP::is_whitelisted() ) {
 			return $errors;
 		}
 		$left = self::locked_for();
 		if ( $left ) {
-			return '<strong>' . esc_html__( 'Error:', 'fdwp-guard' ) . '</strong> ' . esc_html( self::locked_message( $left ) );
+			return '<strong>' . esc_html__( 'Error:', 'site-login-guard' ) . '</strong> ' . esc_html( self::locked_message( $left ) );
 		}
 		$tpl = trim( self::msg( 'msg_attempts_left' ) );
 		if ( '' !== $tpl ) {
@@ -538,7 +538,7 @@ class FDWPG_BruteForce {
 			return;
 		}
 		$msg = '';
-		if ( FDWPG_IP::is_blacklisted() ) {
+		if ( SLGUARD_IP::is_blacklisted() ) {
 			$msg = self::msg( 'msg_blacklisted' );
 		} else {
 			$left = self::locked_for();
@@ -552,12 +552,12 @@ class FDWPG_BruteForce {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- login form has no nonce; value is only logged.
 		if ( isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] && isset( $_POST['log'] ) ) {
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- login form has no nonce; value is only logged.
-			self::log( 'blocked', sanitize_user( wp_unslash( $_POST['log'] ) ), FDWPG_IP::is_blacklisted() ? 'blacklisted' : 'locked' );
+			self::log( 'blocked', sanitize_user( wp_unslash( $_POST['log'] ) ), SLGUARD_IP::is_blacklisted() ? 'blacklisted' : 'locked' );
 		}
 		nocache_headers();
 		wp_die(
-			'<h1>' . esc_html__( 'Access blocked', 'fdwp-guard' ) . '</h1><p>' . esc_html( $msg ) . '</p><p><small>' . esc_html__( 'IP:', 'fdwp-guard' ) . ' ' . esc_html( FDWPG_IP::current() ) . '</small></p>',
-			esc_html__( 'Access blocked', 'fdwp-guard' ),
+			'<h1>' . esc_html__( 'Access blocked', 'site-login-guard' ) . '</h1><p>' . esc_html( $msg ) . '</p><p><small>' . esc_html__( 'IP:', 'site-login-guard' ) . ' ' . esc_html( SLGUARD_IP::current() ) . '</small></p>',
+			esc_html__( 'Access blocked', 'site-login-guard' ),
 			array( 'response' => 403 )
 		);
 	}

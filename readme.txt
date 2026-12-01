@@ -1,4 +1,4 @@
-=== FDWP Guard ===
+=== Site Login Guard ===
 Contributors: fidodesign
 Tags: security, login, two-factor, brute force, captcha
 Requires at least: 6.2
@@ -12,7 +12,7 @@ Login protection: brute-force lockout, login log, IP lists, CAPTCHA and two-fact
 
 == Description ==
 
-FDWP Guard protects the WordPress login without an account, an upsell or a cloud service. Everything runs on your own site; the only outside service is the CAPTCHA provider you choose (optional).
+Site Login Guard keeps the WordPress login safe without an account, an upsell or a cloud service. Everything runs on your own site; the only outside service is the CAPTCHA provider you choose (optional).
 
 **Brute-force protection**
 
@@ -44,7 +44,7 @@ FDWP Guard protects the WordPress login without an account, an upsell or a cloud
 * Authenticator app (TOTP with QR set-up), email code and 10 one-time backup codes.
 * Required per role (super admins included on multisite); in-login set-up when only the app is allowed.
 * Turning 2FA off or changing it needs your password or a current code; users get an email when their 2FA changes or a backup code is used.
-* Covers wp-login, WooCommerce, AJAX login forms, the interim "session expired" login, and SSO / social / magic-link plugins. Exempt a trusted integration with the `fdwpg_2fa_required` filter.
+* Covers wp-login, WooCommerce, AJAX login forms, the interim "session expired" login, and SSO / social / magic-link plugins. Exempt a trusted integration with the `slguard_2fa_required` filter.
 * XML-RPC password logins are refused for 2FA users; application passwords keep working.
 
 **Also**
@@ -52,11 +52,11 @@ FDWP Guard protects the WordPress login without an account, an upsell or a cloud
 * Optional: block the REST users list and `?author=` scans for visitors who are not logged in.
 * Privacy: suggested privacy policy text, plus personal data export and erase for the login log.
 * Multisite: per-site settings, tables and cron; network activation and new sites handled.
-* Emergency off switch: `define( 'FDWPG_DISABLE', true );` in wp-config.php.
+* Emergency off switch: `define( 'SLGUARD_DISABLE', true );` in wp-config.php.
 
 **Moving from SiteGuard Security**
 
-FDWP Guard is the new name of the "SiteGuard Security" plugin by Fido Design. On activation it copies the old settings, logs, lockouts and every user's two-factor set-up (authenticator keys and backup codes keep working), switches the old plugin off and tells you once.
+Site Login Guard is the new name of the "SiteGuard Security" plugin by Fido Design. On activation it copies the old settings, logs, lockouts and every user's two-factor set-up (authenticator keys and backup codes keep working), switches the old plugin off and tells you once.
 
 == External services ==
 
@@ -85,9 +85,9 @@ This plugin only contacts outside services when you turn the matching feature on
 
 == Installation ==
 
-1. In wp-admin go to Plugins → Add New, search for "FDWP Guard" and click Install, or upload the zip under Plugins → Add New → Upload Plugin.
+1. In wp-admin go to Plugins → Add New, search for "Site Login Guard" and click Install, or upload the zip under Plugins → Add New → Upload Plugin.
 2. Activate the plugin. Brute-force protection and the login log start right away with safe defaults.
-3. Open **FDWP Guard** in the admin menu to review the Brute Force, IP Lists, CAPTCHA and Two-Factor tabs.
+3. Open **Site Login Guard** in the admin menu to review the Brute Force, IP Lists, CAPTCHA and Two-Factor tabs.
 4. Each user sets up two-factor authentication under **Users → Profile**.
 
 If your site is behind Cloudflare or a reverse proxy, follow the yellow notice (or set "Detect IP from" on the Brute Force tab) so lockouts hit the visitor's IP, not the proxy's.
@@ -96,7 +96,7 @@ If your site is behind Cloudflare or a reverse proxy, follow the yellow notice (
 
 = I locked myself out. How do I get back in? =
 
-Add `define( 'FDWPG_DISABLE', true );` to wp-config.php (the old `SITEGUARD_DISABLE` also works), or rename the plugin folder over FTP/SFTP. Every login check stops; settings stay. Remove the line once you are back in.
+Add `define( 'SLGUARD_DISABLE', true );` to wp-config.php (the old `SITEGUARD_DISABLE` also works), or rename the plugin folder over FTP/SFTP. Every login check stops; settings stay. Remove the line once you are back in.
 
 = I lost the phone with my authenticator app. =
 
@@ -129,7 +129,7 @@ Yes, with application passwords (Users → Profile). XML-RPC password logins are
 == Changelog ==
 
 = 2.0.0 =
-* Renamed from "SiteGuard Security" to "FDWP Guard" (slug and text domain fdwp-guard). Settings, logs, lockouts and 2FA set-ups are copied over automatically; the old plugin is deactivated.
+* Renamed from "SiteGuard Security" to "Site Login Guard" (slug and text domain site-login-guard). Settings, logs, lockouts and 2FA set-ups are copied over automatically; the old plugin is deactivated.
 * Security: a successful login no longer resets the IP failure counter; IPv6 counted per /64; new per-account throttle; 2FA changes need your password or a current code; security emails for 2FA changes and backup-code use; CAPTCHA hostname/action checks and a fail-open choice; flood-proof log; POST-only admin actions; HMAC on the 2FA form; __Secure- cookie on HTTPS; escalating cool-down for wrong codes; CSV export also guards TAB/CR.
 * New: optional user-enumeration block, optional weekly Cloudflare range refresh, privacy exporter/eraser.
 * Fixed: "Clear logs" did nothing; the profile page no longer writes a pending key on every view.
@@ -146,7 +146,7 @@ Yes, with application passwords (Users → Profile). XML-RPC password logins are
 == Upgrade Notice ==
 
 = 2.0.0 =
-New name (FDWP Guard) and important security fixes. Your settings and every user's two-factor set-up are migrated automatically. Requires WordPress 6.2.
+New name (Site Login Guard) and important security fixes. Your settings and every user's two-factor set-up are migrated automatically. Requires WordPress 6.2.
 
 == Updates ==
 
