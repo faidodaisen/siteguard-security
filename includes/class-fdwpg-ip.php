@@ -439,6 +439,7 @@ class FDWPG_IP {
 			return false;
 		}
 		$parts = array();
+		// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- plain-text IP list download (opt-in), not an asset; declared under readme "External services".
 		foreach ( array( 4 => 'https://www.cloudflare.com/ips-v4', 6 => 'https://www.cloudflare.com/ips-v6' ) as $family => $url ) {
 			$res = wp_remote_get( $url, array( 'timeout' => 10 ) );
 			if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) {

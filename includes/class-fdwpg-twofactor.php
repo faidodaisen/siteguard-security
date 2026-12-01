@@ -436,7 +436,7 @@ class FDWPG_TwoFactor {
 	 */
 	private static function claim( $user_id, $key ) {
 		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_query_meta_key -- atomic claim: the affected-row count decides the winner.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- atomic claim: the affected-row count decides the winner.
 		$n = $wpdb->delete( $wpdb->usermeta, array( 'user_id' => $user_id, 'meta_key' => $key ), array( '%d', '%s' ) );
 		self::flush_meta_cache( $user_id );
 		return 1 === (int) $n;
@@ -850,7 +850,7 @@ class FDWPG_TwoFactor {
 			if ( '' === $code ) {
 				return false;
 			}
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_query_meta_key, WordPress.DB.SlowDBQuery.slow_query_meta_value -- atomic single-use consume.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- atomic single-use consume.
 			$n = $wpdb->delete( $wpdb->usermeta, array( 'user_id' => $user->ID, 'meta_key' => self::M_BACKUP, 'meta_value' => self::h( $code ) ), array( '%d', '%s', '%s' ) );
 			self::flush_meta_cache( $user->ID );
 			if ( $n ) {

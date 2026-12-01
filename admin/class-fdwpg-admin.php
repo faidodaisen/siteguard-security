@@ -625,11 +625,13 @@ class FDWPG_Admin {
 		$sel .= '</select>';
 		self::row( __( 'Detect IP from', 'fdwp-guard' ), $sel, __( 'Only change this when the site is behind Cloudflare or a proxy. Headers are only believed when the request really comes from Cloudflare (CF-Connecting-IP) or from a trusted proxy below, so they cannot be faked by visitors.', 'fdwp-guard' ) );
 		$cf_saved = get_site_option( FDWPG_IP::CF_OPTION );
+		// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- URL shown as text in a description, nothing is loaded from it.
 		$cf_desc  = __( 'Off: the Cloudflare ranges built into the plugin are used. On: once a week the plugin downloads https://www.cloudflare.com/ips-v4 and ips-v6 and only keeps them when every line is a valid range.', 'fdwp-guard' );
 		if ( is_array( $cf_saved ) && ! empty( $cf_saved['updated'] ) ) {
 			/* translators: %s: date and time. */
 			$cf_desc .= ' ' . sprintf( __( 'Last refreshed %s.', 'fdwp-guard' ), wp_date( 'Y-m-d H:i', (int) $cf_saved['updated'] ) );
 		}
+		// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- hostname shown as text in a label, nothing is loaded from it.
 		self::row( __( 'Cloudflare ranges', 'fdwp-guard' ), self::checkbox( 'cf_refresh', __( 'Refresh Cloudflare IP ranges weekly from cloudflare.com', 'fdwp-guard' ) ), esc_html( $cf_desc ) );
 		$remote = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '-';
 		self::row( __( 'Trusted proxies', 'fdwp-guard' ), '<textarea name="fdwpg[trusted_proxies]" rows="4" class="code" placeholder="10.0.0.0/8">' . esc_textarea( FDWPG_Options::get( 'trusted_proxies' ) ) . '</textarea>', esc_html__( 'IPs / CIDR of your own load balancer or reverse proxy (one per line). Empty = private and loopback networks. Your server sees you as:', 'fdwp-guard' ) . ' <code>' . esc_html( $remote ) . '</code>' );
@@ -664,6 +666,7 @@ class FDWPG_Admin {
 	/** CAPTCHA tab. */
 	private static function tab_captcha() {
 		self::form_open( 'captcha' );
+		// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- links to the providers' key admin pages, nothing is loaded from them.
 		self::row( __( 'Provider', 'fdwp-guard' ), self::select( 'captcha_provider', FDWPG_Captcha::providers() ), __( 'Keys: <a href="https://www.google.com/recaptcha/admin" target="_blank" rel="noopener">Google reCAPTCHA admin</a> (pick the matching v2 checkbox / v3 type) or <a href="https://dash.cloudflare.com/?to=/:account/turnstile" target="_blank" rel="noopener">Cloudflare Turnstile</a>. CAPTCHA stays off until both keys are filled.', 'fdwp-guard' ) );
 		self::row( __( 'Site key', 'fdwp-guard' ), self::text( 'captcha_site_key' ) );
 		self::row( __( 'Secret key', 'fdwp-guard' ), self::text( 'captcha_secret_key', 'regular-text', 'password' ) );

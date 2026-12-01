@@ -144,6 +144,7 @@ class FDWPG_Captcha {
 	 */
 	private static function script_url() {
 		$p = FDWPG_Options::get( 'captcha_provider' );
+		// phpcs:disable PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- the provider's own widget script; cannot be bundled, declared under readme "External services".
 		if ( 'turnstile' === $p ) {
 			return 'https://challenges.cloudflare.com/turnstile/v0/api.js';
 		}
@@ -151,6 +152,7 @@ class FDWPG_Captcha {
 			return 'https://www.google.com/recaptcha/api.js?render=' . rawurlencode( FDWPG_Options::get( 'captcha_site_key' ) );
 		}
 		return 'https://www.google.com/recaptcha/api.js';
+		// phpcs:enable PluginCheck.CodeAnalysis.Offloading.OffloadedContent
 	}
 
 	/**
@@ -179,7 +181,7 @@ class FDWPG_Captcha {
 		}
 		if ( ! $lazy ) {
 			// Provider scripts are dynamic: no version, no SRI possible.
-			// phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- third-party URL; a ver query would be ignored by the provider.
+			// phpcs:disable WordPress.WP.EnqueuedResourceParameters.MissingVersion -- third-party URL; a ver query would be ignored by the provider.
 			wp_enqueue_script(
 				self::API_HANDLE,
 				self::script_url(),
@@ -190,6 +192,7 @@ class FDWPG_Captcha {
 					'strategy'  => 'defer',
 				)
 			);
+			// phpcs:enable WordPress.WP.EnqueuedResourceParameters.MissingVersion
 		}
 	}
 
@@ -306,9 +309,11 @@ class FDWPG_Captcha {
 			self::$verified[ $action ] = false;
 			return false;
 		}
+		// phpcs:disable PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- server-side verification API endpoints (not assets), declared under readme "External services".
 		$endpoint = 'turnstile' === $p
 			? 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
 			: 'https://www.google.com/recaptcha/api/siteverify';
+		// phpcs:enable PluginCheck.CodeAnalysis.Offloading.OffloadedContent
 
 		$res  = wp_remote_post(
 			$endpoint,
