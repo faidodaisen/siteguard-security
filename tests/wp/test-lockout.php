@@ -142,5 +142,5 @@ wp_delete_user( $fdwpg_sub_id );
 update_option( FDWPG_Options::KEY, $fdwpg_saved, true );
 FDWPG_Options::flush();
 
-printf( "\n%d passed, %d failed\n", $fdwpg_pass, $fdwpg_fail );
-exit( $fdwpg_fail ? 1 : 0 );
+printf( "\n%d passed, %d failed\n", $GLOBALS['fdwpg_pass'], $GLOBALS['fdwpg_fail'] );
+exit( $GLOBALS['fdwpg_fail'] ? 1 : 0 );
