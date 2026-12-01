@@ -16,8 +16,8 @@ if ( ! defined( 'ABSPATH' ) || ! class_exists( 'FDWPG_BruteForce' ) ) {
 	exit( 2 );
 }
 
-$fdwpg_pass = 0;
-$fdwpg_fail = 0;
+$GLOBALS['fdwpg_pass'] = 0; // eval-file runs in function scope: use $GLOBALS explicitly.
+$GLOBALS['fdwpg_fail'] = 0;
 
 /**
  * Assert.
@@ -27,8 +27,7 @@ $fdwpg_fail = 0;
  * @param string $info Extra info.
  */
 function fdwpg_t( $name, $ok, $info = '' ) {
-	global $fdwpg_pass, $fdwpg_fail;
-	$ok ? $fdwpg_pass++ : $fdwpg_fail++;
+	$ok ? $GLOBALS['fdwpg_pass']++ : $GLOBALS['fdwpg_fail']++;
 	printf( "%s  %s%s\n", $ok ? 'PASS' : 'FAIL', $name, '' !== $info ? '  (' . $info . ')' : '' );
 }
 
