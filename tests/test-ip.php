@@ -1,7 +1,9 @@
 <?php
 /**
- * Standalone test for SiteGuard_IP (no WordPress needed).
+ * Standalone test for FDWPG_IP (no WordPress needed).
  * Run: php tests/test-ip.php   (exit code 0 = all passed)
+ *
+ * @package FDWPGuard
  */
 
 define( 'ABSPATH', __DIR__ . '/' );
@@ -12,8 +14,17 @@ function sanitize_text_field( $s ) {
 function wp_unslash( $s ) {
 	return is_string( $s ) ? stripslashes( $s ) : $s;
 }
+function __( $s, $d = null ) {
+	return $s;
+}
+function apply_filters( $hook, $value ) {
+	return $value;
+}
+function get_site_option( $k, $d = false ) {
+	return $d;
+}
 
-class SiteGuard_Options {
+class FDWPG_Options {
 	public static $o = array();
 	public static function get( $k ) {
 		$d = array( 'ip_method' => 'REMOTE_ADDR', 'trusted_proxies' => '', 'whitelist' => '', 'blacklist' => '' );
@@ -21,20 +32,29 @@ class SiteGuard_Options {
 	}
 }
 
-require dirname( __DIR__ ) . '/includes/class-siteguard-ip.php';
+require dirname( __DIR__ ) . '/includes/class-fdwpg-ip.php';
 
 $pass = 0;
 $fail = 0;
 
-/** @param array $server $_SERVER keys, @param array $opts option overrides. */
+/**
+ * One scenario.
+ *
+ * @param string $name         Name.
+ * @param array  $server       $_SERVER keys.
+ * @param array  $opts         Option overrides.
+ * @param string $want_ip      Expected IP.
+ * @param mixed  $want_misconf Expected misconfiguration method.
+ * @param bool   $want_cf      Expected CF warning.
+ */
 function scenario( $name, array $server, array $opts, $want_ip, $want_misconf, $want_cf ) {
 	global $pass, $fail;
-	$_SERVER               = $server;
-	SiteGuard_Options::$o  = $opts;
-	SiteGuard_IP::flush();
-	$ip   = SiteGuard_IP::current();
-	$mc   = SiteGuard_IP::misconfiguration();
-	$cf   = SiteGuard_IP::behind_cloudflare_misconfigured();
+	$_SERVER          = $server;
+	FDWPG_Options::$o  = $opts;
+	FDWPG_IP::flush();
+	$ip   = FDWPG_IP::current();
+	$mc   = FDWPG_IP::misconfiguration();
+	$cf   = FDWPG_IP::behind_cloudflare_misconfigured();
 	$got  = $mc ? $mc['method'] : false;
 	$ok   = $ip === $want_ip && $got === $want_misconf && $cf === $want_cf;
 	$ok ? $pass++ : $fail++;
@@ -48,6 +68,23 @@ function scenario( $name, array $server, array $opts, $want_ip, $want_misconf, $
 	);
 	if ( ! $ok ) {
 		printf( "      expected current=%s misconf=%s cf_warn=%s\n", $want_ip, var_export( $want_misconf, true ), var_export( $want_cf, true ) );
+	}
+}
+
+/**
+ * Simple equality check.
+ *
+ * @param string $name Name.
+ * @param mixed  $got  Got.
+ * @param mixed  $want Want.
+ */
+function check( $name, $got, $want ) {
+	global $pass, $fail;
+	$ok = $got === $want;
+	$ok ? $pass++ : $fail++;
+	printf( "%s  %-58s got=%s\n", $ok ? 'PASS' : 'FAIL', $name, var_export( $got, true ) );
+	if ( ! $ok ) {
+		printf( "      expected %s\n", var_export( $want, true ) );
 	}
 }
 
@@ -81,6 +118,25 @@ echo "-- other methods unchanged --\n";
 scenario( 'XFF method, private peer -> right-most untrusted hop', array( 'REMOTE_ADDR' => '10.0.0.5', 'HTTP_X_FORWARDED_FOR' => '1.1.1.1, 203.0.113.7, 10.0.0.9' ), $xff, '203.0.113.7', false, false );
 scenario( 'XFF method, public peer + forged XFF -> REMOTE_ADDR', array( 'REMOTE_ADDR' => '198.51.100.9', 'HTTP_X_FORWARDED_FOR' => '1.2.3.4' ), $xff, '198.51.100.9', false, false );
 scenario( 'CF method but site not behind CF -> no warn', array( 'REMOTE_ADDR' => '198.51.100.9' ), $cf, '198.51.100.9', false, false );
+
+echo "-- S2: counter key (IPv6 aggregated to /64) --\n";
+check( 'IPv4 key is the address', FDWPG_IP::counter_key( '203.0.113.7' ), '203.0.113.7' );
+check( 'IPv6 key is the /64', FDWPG_IP::counter_key( '2001:db8:1:2:aaaa:bbbb:cccc:dddd' ), '2001:db8:1:2::/64' );
+check( 'Two hosts in one /64 share a key', FDWPG_IP::counter_key( '2001:db8:1:2::1' ) === FDWPG_IP::counter_key( '2001:db8:1:2:ffff::9' ), true );
+check( 'Neighbour /64 has its own key', FDWPG_IP::counter_key( '2001:db8:1:3::1' ) === FDWPG_IP::counter_key( '2001:db8:1:2::1' ), false );
+check( 'IPv4-mapped IPv6 -> IPv4 key', FDWPG_IP::counter_key( '::ffff:198.51.100.9' ), '198.51.100.9' );
+check( 'Invalid -> empty key', FDWPG_IP::counter_key( 'nope' ), '' );
+check( 'valid_key accepts /64 key', FDWPG_IP::valid_key( '2001:db8:1:2::/64' ), true );
+check( 'valid_key rejects non-canonical /64', FDWPG_IP::valid_key( '2001:db8:1:2::5/64' ), false );
+check( '/64 key works in a blacklist', FDWPG_IP::in_list( '2001:db8:1:2::77', '2001:db8:1:2::/64' ), true );
+
+echo "-- F5: Cloudflare range refresh validation --\n";
+check( 'Valid v4 list accepted', FDWPG_IP::validate_cidr_list( "173.245.48.0/20\n103.21.244.0/22\n", 2, 4 ), "173.245.48.0/20\n103.21.244.0/22" );
+check( 'Junk line rejects whole list', FDWPG_IP::validate_cidr_list( "173.245.48.0/20\n<html>\n", 1, 4 ), '' );
+check( 'Bare IP (no CIDR) rejected', FDWPG_IP::validate_cidr_list( "173.245.48.1\n", 1, 4 ), '' );
+check( 'Too wide range rejected', FDWPG_IP::validate_cidr_list( "0.0.0.0/0\n", 1, 4 ), '' );
+check( 'v6 in v4 list rejected', FDWPG_IP::validate_cidr_list( "2400:cb00::/32\n", 1, 4 ), '' );
+check( 'Too few ranges rejected', FDWPG_IP::validate_cidr_list( "2400:cb00::/32\n", 3, 6 ), '' );
 
 printf( "\n%d passed, %d failed\n", $pass, $fail );
 exit( $fail ? 1 : 0 );
