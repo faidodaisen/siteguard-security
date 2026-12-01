@@ -269,7 +269,7 @@ class SiteGuard_Bridge {
 			}
 		}
 		if ( ! $best ) {
-			return new WP_Error( 'siteguard_bridge_noasset', __( 'No Site Login Guard release (site-login-guard-<version>-github.zip) was found on GitHub yet.', 'siteguard-security' ) );
+			return new WP_Error( 'siteguard_bridge_noasset', __( 'No Site Login Guard release (site-login-guard-*-github.zip) was found on GitHub yet.', 'siteguard-security' ) );
 		}
 		return $best['url'];
 	}
