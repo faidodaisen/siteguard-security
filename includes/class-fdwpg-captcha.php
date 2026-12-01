@@ -24,6 +24,9 @@ defined( 'ABSPATH' ) || exit;
  */
 class FDWPG_Captcha {
 
+	/** Provider keys (labels: providers(), translated, only after init). */
+	const PROVIDER_KEYS = array( 'none', 'recaptcha_v2', 'recaptcha_v3', 'turnstile' );
+
 	const API_HANDLE = 'fdwpg-captcha-api';
 	const JS_HANDLE  = 'fdwpg-captcha';
 
@@ -112,7 +115,7 @@ class FDWPG_Captcha {
 	 */
 	public static function active() {
 		$o = FDWPG_Options::all();
-		return isset( self::providers()[ $o['captcha_provider'] ] ) && 'none' !== $o['captcha_provider']
+		return in_array( $o['captcha_provider'], self::PROVIDER_KEYS, true ) && 'none' !== $o['captcha_provider']
 			&& '' !== trim( (string) $o['captcha_site_key'] ) && '' !== trim( (string) $o['captcha_secret_key'] );
 	}
 
